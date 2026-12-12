@@ -13,6 +13,7 @@ import io.github.wkoller.pollenplot.domain.id.FlowerCall
 import io.github.wkoller.pollenplot.domain.id.FoundMerge
 import io.github.wkoller.pollenplot.domain.id.PhotoOrigin
 import io.github.wkoller.pollenplot.domain.id.PhotoScope
+import io.github.wkoller.pollenplot.domain.id.ThumbnailMath
 import io.github.wkoller.pollenplot.domain.plants.CareResolver
 import io.github.wkoller.pollenplot.domain.plants.KnowledgeBase
 import io.github.wkoller.pollenplot.domain.season.Hemisphere
@@ -69,41 +70,70 @@ class PhotoAnalysis(
     suspend fun regroup(detection: DetectionRecord, group: LifeGroup) {
         if (detection.group == group) return
         val stored = garden.photo(detection.photoId) ?: return
-        val part = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(photos.file(stored.path).path)?.let { photo ->
-                val left = (photo.width.toLong() * detection.box.left / BoxBp.FULL).toInt().coerceIn(0, photo.width - 1)
-                val top = (photo.height.toLong() * detection.box.top / BoxBp.FULL).toInt().coerceIn(0, photo.height - 1)
-                val width = (photo.width.toLong() * detection.box.width / BoxBp.FULL).toInt().coerceIn(1, photo.width - left)
-                val height = (photo.height.toLong() * detection.box.height / BoxBp.FULL).toInt().coerceIn(1, photo.height - top)
-                Bitmap.createBitmap(photo, left, top, width, height)
-            }
-        } ?: return
-        val region = identifier().identify(part, group, PhotoScope.ONE).regions.firstOrNull()
-        val candidates = if (region == null) {
-            emptyList()
-        } else {
-            val plant = group == LifeGroup.PLANT
-            val away = garden.photoOrigin(detection.photoId) == PhotoOrigin.FIELD
-            val nameOf: (String) -> String? = if (plant) {
-                val kb = knowledge.await()
-                ({ label -> kb.species(label)?.name })
-            } else {
-                val fauna = knowledge.awaitFauna()
-                ({ label -> fauna.animal(label)?.name })
-            }
-            val growing = when {
-                away -> emptySet()
-                plant -> garden.plantList.first().filter { it.status == PlantStatus.GROWING }.mapNotNull { it.speciesName }.toSet()
-                else -> garden.sightedSpecies()
-            }
-            garden.idHistory().apply(CandidateFusion.fuse(region.labels, nameOf, growing, nearby = if (away) { _ -> 0 } else nearby), nameOf)
-        }
+        val photo = load(stored) ?: return
+        val candidates = lookAt(part(photo, detection.box), group, detection.photoId)?.second.orEmpty()
         garden.regroupDetection(detection.id, group, candidates)
     }
 
     /**
+     * Adds a find for the part [box] of a kept photo, such as a plant an assistant pointed to that the models had not
+     * found, looked at as one [group] the way a photo of one plant is. The find gets the models' suggestions for that
+     * part, or none when they are not sure of anything there, and a cut-out of it either way. Null when the photo is
+     * gone.
+     */
+    suspend fun findAt(photoId: String, box: BoxBp, group: LifeGroup = LifeGroup.PLANT): DetectionRecord? {
+        val stored = garden.photo(photoId) ?: return null
+        val photo = load(stored) ?: return null
+        val look = lookAt(part(photo, box), group, photoId)
+        val candidates = look?.second.orEmpty()
+        val flowering = group == LifeGroup.PLANT && look != null && FlowerCall.decide(
+            look.first.modelFlowering, floweringMonths(knowledge.await(), candidates), (garden.photoTakenAt(photoId) ?: clock.instant()).atZone(clock.zone).month,
+            look.first.flowering, hemisphere(),
+        ).flowering
+        val square = ThumbnailMath.squareAround(box, photo.width, photo.height)
+        val thumbnail = photos.saveThumbnail(Bitmap.createBitmap(photo, square.left, square.top, square.size, square.size))
+        return garden.addDetections(photoId, listOf(DetectionDraft(box, thumbnail, flowering, candidates, group))).firstOrNull()
+    }
+
+    private suspend fun load(stored: StoredPhoto): Bitmap? = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(photos.file(stored.path).path) }
+
+    /** The part [box] of [photo]. */
+    private fun part(photo: Bitmap, box: BoxBp): Bitmap {
+        val left = (photo.width.toLong() * box.left / BoxBp.FULL).toInt().coerceIn(0, photo.width - 1)
+        val top = (photo.height.toLong() * box.top / BoxBp.FULL).toInt().coerceIn(0, photo.height - 1)
+        val width = (photo.width.toLong() * box.width / BoxBp.FULL).toInt().coerceIn(1, photo.width - left)
+        val height = (photo.height.toLong() * box.height / BoxBp.FULL).toInt().coerceIn(1, photo.height - top)
+        return Bitmap.createBitmap(photo, left, top, width, height)
+    }
+
+    /**
+     * What the models make of [part] as one [group], with the suggestions fused and corrected by the user's history as
+     * every other find's are; null when they found nothing there.
+     */
+    private suspend fun lookAt(part: Bitmap, group: LifeGroup, photoId: String): Pair<FoundRegion, List<Candidate>>? {
+        val region = identifier().identify(part, group, PhotoScope.ONE).regions.firstOrNull() ?: return null
+        val plant = group == LifeGroup.PLANT
+        val away = garden.photoOrigin(photoId) == PhotoOrigin.FIELD
+        val nameOf: (String) -> String? = if (plant) {
+            val kb = knowledge.await()
+            ({ label -> kb.species(label)?.name })
+        } else {
+            val fauna = knowledge.awaitFauna()
+            ({ label -> fauna.animal(label)?.name })
+        }
+        val growing = when {
+            away -> emptySet()
+            plant -> garden.plantList.first().filter { it.status == PlantStatus.GROWING }.mapNotNull { it.speciesName }.toSet()
+            else -> garden.sightedSpecies()
+        }
+        return region to garden.idHistory().apply(CandidateFusion.fuse(region.labels, nameOf, growing, nearby = if (away) { _ -> 0 } else nearby), nameOf)
+    }
+
+    /**
      * Looks for what [group] the camera was pointed at in [bitmap], or, for a photo nobody chose a group for, for what
-     * the identifier says the photo shows. [scope] says whether a plant photo shows one plant or several.
+     * the identifier says the photo shows. [scope] says whether a plant photo shows one plant or several. With
+     * [keepEmpty] the photo is kept even when nothing is found in it, as a photo shared with an assistant is, whose
+     * answer may point to parts of it.
      */
     suspend fun analyse(
         bitmap: Bitmap,
@@ -111,11 +141,18 @@ class PhotoAnalysis(
         takenAt: Instant = clock.instant(),
         group: LifeGroup? = null,
         scope: PhotoScope = PhotoScope.SEVERAL,
+        keepEmpty: Boolean = false,
     ): AnalysedPhoto {
         // A picture from the phone's photos that was already kept is not kept again: its finds are the ones it gave
-        // then, unless it is now looked at for another kind of thing. A photo from the camera is always a new one.
-        val hash = if (origin == PhotoOrigin.IMPORT || origin == PhotoOrigin.LIBRARY) withContext(Dispatchers.Default) { contentHash(bitmap) } else null
-        if (hash != null) {
+        // then, unless it is now looked at for another kind of thing. A photo from the camera is always a new one, and
+        // so is one shared with an assistant, which is numbered for its answer; its hash still keeps it from being
+        // kept again when it is added later.
+        val hash = if (origin == PhotoOrigin.IMPORT || origin == PhotoOrigin.LIBRARY || origin == PhotoOrigin.ASSISTANT) {
+            withContext(Dispatchers.Default) { contentHash(bitmap) }
+        } else {
+            null
+        }
+        if (hash != null && origin != PhotoOrigin.ASSISTANT) {
             val kept = garden.photoWithHash(hash)
             val finds = kept?.let { garden.findsInPhoto(it.id) }.orEmpty()
             if (kept != null && finds.isNotEmpty() && (group == null || finds.any { it.group == group })) {
@@ -125,7 +162,11 @@ class PhotoAnalysis(
         val models = identifier()
         // The camera says what it was pointed at; a photo from the gallery is looked at for what it shows.
         val found = models.identify(bitmap, group ?: models.groupOf(bitmap), scope)
-        if (found.regions.isEmpty()) return AnalysedPhoto(null, found.found, emptyList())
+        if (found.regions.isEmpty()) {
+            if (!keepEmpty) return AnalysedPhoto(null, found.found, emptyList())
+            val stored = photos.savePhoto(bitmap)
+            return AnalysedPhoto(stored, found.found, garden.recordPhoto(stored, origin, takenAt, emptyList(), contentHash = hash))
+        }
         val kb = knowledge.await()
         val fauna = knowledge.awaitFauna()
         // Species already growing in the garden are boosted, because most photos show the same plants again, and

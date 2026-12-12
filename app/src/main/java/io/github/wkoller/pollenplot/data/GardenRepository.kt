@@ -127,6 +127,25 @@ class GardenRepository(
         return zone
     }
 
+    /**
+     * Adds zones and structures at once, in one transaction, placed by [place] around what the Plot holds already, so
+     * nothing added meanwhile can take their places. [place] is given the rectangles taken and returns the new zones
+     * and structures with theirs.
+     */
+    suspend fun addLayout(place: (taken: List<ZoneRect>) -> Pair<List<Zone>, List<Structure>>): Pair<List<Zone>, List<Structure>> = layoutLock.withLock {
+        db.withTransaction {
+            val taken = zones.all().map { it.toDomain().rect } + db.structureDao().all().map { it.toDomain().rect }
+            val (newZones, newStructures) = place(taken)
+            val time = now()
+            newZones.forEach { zone ->
+                zones.upsert(zone.toEntity(time, time))
+                index(zone)
+            }
+            newStructures.forEach { db.structureDao().upsert(it.toEntity(time, time)) }
+            newZones to newStructures
+        }
+    }
+
     /** Saves changes to a zone. A new name is also written into the search text of the plants in it. */
     suspend fun updateZone(zone: Zone) {
         val old = zones.get(zone.id) ?: return
@@ -277,20 +296,48 @@ class GardenRepository(
     ): List<DetectionRecord> = db.withTransaction {
         val time = now()
         photos.insert(PhotoEntity(photo.id, photo.path, photo.width, photo.height, origin.name, takenAt.toEpochMilli(), time, latE7, lonE7, contentHash))
-        drafts.map { draft ->
-            val id = UUID.randomUUID().toString()
-            detections.insert(
-                DetectionEntity(
-                    id, photo.id, draft.box.left, draft.box.top, draft.box.right, draft.box.bottom, draft.thumbnail, draft.flowering,
-                    DetectionStatus.NEEDS_REVIEW.name, null, time, draft.group.name,
-                ),
-            )
-            detections.insertCandidates(
-                draft.candidates.mapIndexed { rank, c -> CandidateEntity(id, rank, c.label, c.speciesName, c.scoreBp, c.sources.joinToString(",") { it.name }, c.common) },
-            )
-            DetectionRecord(id, photo.id, draft.box, draft.thumbnail, draft.flowering, DetectionStatus.NEEDS_REVIEW, null, draft.candidates, takenAt, draft.group)
-        }
+        insertDetections(photo.id, takenAt, drafts, time)
     }
+
+    /** Adds finds to a photo already kept, such as a part of it an assistant pointed to that the models had not found. */
+    suspend fun addDetections(photoId: String, drafts: List<DetectionDraft>): List<DetectionRecord> = db.withTransaction {
+        val photo = photos.get(photoId) ?: return@withTransaction emptyList()
+        insertDetections(photoId, Instant.ofEpochMilli(photo.takenAt), drafts, now())
+    }
+
+    private suspend fun insertDetections(photoId: String, takenAt: Instant, drafts: List<DetectionDraft>, time: Long): List<DetectionRecord> = drafts.map { draft ->
+        val id = UUID.randomUUID().toString()
+        detections.insert(
+            DetectionEntity(
+                id, photoId, draft.box.left, draft.box.top, draft.box.right, draft.box.bottom, draft.thumbnail, draft.flowering,
+                DetectionStatus.NEEDS_REVIEW.name, null, time, draft.group.name,
+            ),
+        )
+        detections.insertCandidates(
+            draft.candidates.mapIndexed { rank, c -> CandidateEntity(id, rank, c.label, c.speciesName, c.scoreBp, c.sources.joinToString(",") { it.name }, c.common) },
+        )
+        DetectionRecord(id, photoId, draft.box, draft.thumbnail, draft.flowering, DetectionStatus.NEEDS_REVIEW, null, draft.candidates, takenAt, draft.group)
+    }
+
+    /** Says where photos came from, such as photos shared with an assistant that are now done with. */
+    suspend fun setPhotoOrigin(photoIds: List<String>, origin: PhotoOrigin) {
+        if (photoIds.isNotEmpty()) photos.setOrigin(photoIds, origin.name)
+    }
+
+    /**
+     * Lets go of a photo shared with an assistant whose round was removed, with its finds, when none of them was added
+     * to the garden. Returns the files to delete: the photo and its cut-outs.
+     */
+    suspend fun discardAssistantPhoto(photoId: String): List<String> = db.withTransaction {
+        val photo = photos.get(photoId) ?: return@withTransaction emptyList()
+        val finds = detections.inPhoto(photoId)
+        if (photo.origin != PhotoOrigin.ASSISTANT.name || finds.any { it.status == DetectionStatus.CONFIRMED.name }) return@withTransaction emptyList()
+        photos.delete(photoId)
+        listOf(photo.path) + finds.map { it.thumbnail }
+    }
+
+    /** When a kept photo was taken. */
+    suspend fun photoTakenAt(id: String): Instant? = photos.get(id)?.let { Instant.ofEpochMilli(it.takenAt) }
 
     suspend fun photo(id: String): StoredPhoto? = photos.get(id)?.let { StoredPhoto(it.id, it.path, it.width, it.height) }
 
@@ -464,21 +511,26 @@ class GardenRepository(
         quantity: Int = 1,
         flowering: Boolean,
         counts: Map<String, Int>? = null,
+        recordChoice: Boolean = true,
     ): GardenPlant = db.withTransaction {
         val detection = detection(detectionId) ?: error("No detection $detectionId")
         val plant = addPlants(speciesName, customName, zoneIds, each, quantity, thumbnail = detection.thumbnail, counts = counts).first()
         detections.setStatus(detectionId, DetectionStatus.CONFIRMED.name, plant.id, null)
-        recordChoice(detection, speciesName, plant.customName)
+        if (recordChoice) recordChoice(detection, speciesName, plant.customName)
         if (flowering) recordFlowering(plant.id, detection)
         plant
     }
 
-    /** Adds a detection's photo to a plant already in the garden, instead of adding the plant twice. */
-    suspend fun attachDetection(detectionId: String, plantId: String, flowering: Boolean) = db.withTransaction {
+    /**
+     * Adds a detection's photo to a plant already in the garden, instead of adding the plant twice. Without
+     * [recordChoice], the plant's name is not counted as the user's answer to the models' suggestions, as for a name an
+     * assistant gave that the user let stand.
+     */
+    suspend fun attachDetection(detectionId: String, plantId: String, flowering: Boolean, recordChoice: Boolean = true) = db.withTransaction {
         val detection = detection(detectionId) ?: return@withTransaction
         val plant = plants.get(plantId) ?: return@withTransaction
         detections.setStatus(detectionId, DetectionStatus.CONFIRMED.name, plantId, null)
-        recordChoice(detection, plant.speciesName, plant.customName)
+        if (recordChoice) recordChoice(detection, plant.speciesName, plant.customName)
         if (plant.thumbnail == null) plants.upsert(plant.copy(thumbnail = detection.thumbnail, updatedAt = now()))
         if (flowering) recordFlowering(plantId, detection)
     }
@@ -583,6 +635,14 @@ class GardenRepository(
                 }
                 is BatchAdd.Sighting -> confirmSighting(add.detectionId, add.speciesName, add.label, add.group, zoneId, plantIds = emptyList(), behaviours = emptySet())
             }
+        }
+    }
+
+    /** Puts finds that were added back in review, with no choice recorded, as an import that is undone leaves them. */
+    suspend fun unconfirm(detectionIds: Collection<String>) = db.withTransaction {
+        detectionIds.forEach { id ->
+            detections.setStatus(id, DetectionStatus.NEEDS_REVIEW.name, null, null)
+            detections.setChoice(id, null, null, null)
         }
     }
 
