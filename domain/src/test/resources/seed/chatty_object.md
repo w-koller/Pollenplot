@@ -1,0 +1,1 @@
+I looked at your photo. Here is the data: {"format": "pollenplot-seed", "version": 1, "zones": [{"key": "z1", "name": "Lawn", "kind": "lawn", "notes": "A brace } in a note"}], "plants": []} Hope that helps.
