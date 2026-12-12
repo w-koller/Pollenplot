@@ -47,13 +47,14 @@ import java.time.Instant
 
 /**
  * The app with a gallery of painted photos and a stand-in for the models, for tests of scanning and review. Tests that
- * need it say `@Config(application = TestApp::class)`.
+ * need it say `@Config(application = TestApp::class)`. It runs on the same fixed morning as [WildlifeTestApp], so
+ * whether a plant is in its flowering months does not depend on the day the tests run.
  */
 class TestApp : PollenplotApp() {
     val gallery = FakeGallery()
     val identifier = ScriptedIdentifier()
 
-    override fun createContainer(): AppContainer = AppContainer(this, identifier = identifier, gallery = gallery)
+    override fun createContainer(): AppContainer = AppContainer(this, identifier = identifier, gallery = gallery, fixedClock = DemoWildlife.clock)
 }
 
 /** The app on a fixed morning, 28 October 2026 in Brisbane, so the Wildlife tab's year and months stay put. */
