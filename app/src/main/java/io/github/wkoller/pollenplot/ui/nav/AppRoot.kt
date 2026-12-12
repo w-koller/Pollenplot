@@ -945,8 +945,9 @@ fun AppRoot(
                                         navController.previousBackStackEntry?.savedStateHandle?.set(SEEDED, added)
                                         navController.popBackStack()
                                     }
-                                    // What was added is on the Plot, so that is where the user goes next.
-                                    added -> openTab(TopLevelTab.PLOT)
+                                    // What was added is on the Plot, so that is where the user goes next. The Plot is
+                                    // reached by going back to it, because opening its tab would bring back this page.
+                                    added -> if (!navController.popBackStack<PlotRoute>(inclusive = false)) navController.popBackStack()
                                     else -> navController.popBackStack()
                                 }
                             },

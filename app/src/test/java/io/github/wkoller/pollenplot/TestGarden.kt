@@ -392,3 +392,12 @@ fun ComposeContentTestRule.recordFromMenu(item: String) {
 suspend fun io.github.wkoller.pollenplot.data.guides.GuideLibrary.readAll() {
     io.github.wkoller.pollenplot.domain.guide.GuideSection.entries.forEach { section(it) }
 }
+
+/**
+ * Makes FileProvider read its folders again. It keeps them in a static map the first time it shares a file, and each
+ * Robolectric test has a cache folder of its own, so a later test's files would lie outside the folders it kept.
+ */
+fun forgetSharedFolders() {
+    val cache = androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
+    synchronized(cache.get(null)!!) { (cache.get(null) as MutableMap<*, *>).clear() }
+}

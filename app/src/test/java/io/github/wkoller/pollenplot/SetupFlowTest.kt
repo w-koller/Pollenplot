@@ -93,6 +93,11 @@ class SetupFlowTest {
         shot("setup_models")
         compose.onNodeWithText("Skip").performClick()
 
+        // The garden can start from photos with Claude or Gemini, or from zones chosen here.
+        waitFor(hasText("Set up from photos"))
+        shot("setup_start")
+        compose.onNodeWithText("Choose zones myself").performClick()
+
         waitFor(hasText("Your garden's zones"))
         compose.onNodeWithText("Garden bed").performClick()
         compose.onNodeWithText("Veg patch").performClick()
@@ -149,7 +154,8 @@ class SetupFlowTest {
         compose.onNodeWithText("Set up again").performClick()
         waitFor(hasText("Welcome to Pollenplot"))
         compose.onNodeWithText("Start").performClick()
-        repeat(3) {
+        // Location, models, how the garden starts and its zones.
+        repeat(4) {
             waitFor(hasText("Next"))
             compose.onNodeWithText("Next").performClick()
         }

@@ -422,12 +422,13 @@ private fun RoundPhotos(model: SeedModel, round: Int) {
     val numbers = session?.round(round)?.photos?.map { it.number }.orEmpty()
     val files = remember(numbers) { numbers.map { model.shareFile(round, it) } }
     LazyRow(contentPadding = PaddingValues(horizontal = Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        // Each copy is shown whole, so its number in the corner shows as the assistant will see it.
         items(files) { file ->
             AsyncImage(
                 model = file,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(128.dp, 96.dp).clip(RoundedCornerShape(12.dp)),
             )
         }
     }
@@ -519,11 +520,10 @@ private fun ReviewStage(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { if (count == 0) notices?.show(noneChosen) else model.import() },
-                icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                text = { Text(pluralStringResource(R.plurals.seed_import_count, count, count)) },
-            )
+            ExtendedFloatingActionButton(onClick = { if (count == 0) notices?.show(noneChosen) else model.import() }) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+                Text(pluralStringResource(R.plurals.seed_import_count, count, count), modifier = Modifier.padding(start = Spacing.m))
+            }
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding)) {
@@ -949,11 +949,10 @@ private fun SummaryStage(model: SeedModel, stage: SeedStage.Summary, links: Seed
         title = stringResource(R.string.seed_summary_title),
         onBack = onDone,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onDone,
-                icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                text = { Text(stringResource(R.string.seed_summary_done)) },
-            )
+            ExtendedFloatingActionButton(onClick = onDone) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+                Text(stringResource(R.string.seed_summary_done), modifier = Modifier.padding(start = Spacing.m))
+            }
         },
     ) { padding ->
         val shown = summary

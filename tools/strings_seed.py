@@ -50,7 +50,7 @@ STRINGS = {
     "and attach the photos yourself.",
     "seed_new_chat": "The chat for the earlier rounds already holds %1$d photos. Please start a new chat for this "
     "round, because long chats with many photos lose detail. The prompt lists what the earlier rounds found.",
-    "seed_paste_title": "Paste the answer",
+    "seed_paste_title": "The assistant's answer",
     "seed_paste_body": "When the answer is ready, please copy all of it, come back to Pollenplot and press Paste the "
     "answer. You can also share the answer with Pollenplot from the assistant's app.",
     "seed_paste": "Paste the answer",
