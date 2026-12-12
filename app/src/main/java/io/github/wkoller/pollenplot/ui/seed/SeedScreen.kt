@@ -75,6 +75,7 @@ import io.github.wkoller.pollenplot.domain.garden.ZoneKind
 import io.github.wkoller.pollenplot.domain.plants.KnowledgeBase
 import io.github.wkoller.pollenplot.domain.plants.Soil
 import io.github.wkoller.pollenplot.domain.plants.Sun
+import io.github.wkoller.pollenplot.domain.seed.NameMatch
 import io.github.wkoller.pollenplot.domain.seed.SeedFollowUp
 import io.github.wkoller.pollenplot.domain.seed.SeedRead
 import io.github.wkoller.pollenplot.domain.seed.SeedSure
@@ -716,7 +717,13 @@ private fun PlantRow(plant: ReviewPlant, choice: PlantChoice, kb: KnowledgeBase,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     choice.speciesName?.takeIf { it != title }?.let { Text(it, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    if (choice.speciesName == null) Text(stringResource(R.string.seed_name_not_known), style = MaterialTheme.typography.labelMedium)
+                    // A name of the genus alone shows the genus, whose facts Pollenplot may know; any other name it does not know says so.
+                    val genus = plant.name.genus?.takeIf { !choice.edited && plant.name.match == NameMatch.GENUS && it != title }
+                    when {
+                        choice.speciesName != null -> Unit
+                        genus != null -> Text(genus, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        plant.name.match != NameMatch.GENUS || choice.edited -> Text(stringResource(R.string.seed_name_not_known), style = MaterialTheme.typography.labelMedium)
+                    }
                     Text(
                         listOfNotNull(
                             pluralStringResource(R.plurals.seed_plant_count, choice.quantity, choice.quantity),

@@ -22,7 +22,7 @@ export JAVA_HOME=~/.local/opt/jdk-17 ANDROID_HOME=~/Android/Sdk
 `AccessibilityFlowTest` walks the main screens of the demo yard. It fails when a pressable control has no words
 for a screen reader (read from the semantics tree, because Google's Accessibility Test Framework sees nothing of
 Compose under Robolectric), and with text at twice its size it saves each screen as `large_*.png`. `ReadmeScreensTest` makes the README's
-Plot, Identify, plant page, Rhythms, Wildlife and native bee screenshots from real garden photos in `app/src/test/resources/readme`, which go
+Plot, Identify, plant page, Rhythms, Wildlife, native bee and Add from photos screenshots from real garden photos in `app/src/test/resources/readme`, which go
 through the app's own photo analysis; copy them into `docs/screenshots/` after a change to those screens. Screen tests save
 pictures to `app/build/screenshots/`. Look at them after UI changes: there are light, dark and
 wide-window versions, and `PlotScreenFlowTest` drives a demo yard (`DemoGarden`) through the Plot, zones, plants and
@@ -164,6 +164,18 @@ is always ready to tag.
     names are restored) and `BackupSeal`, which encrypts a backup with a password as a stream: PBKDF2-HMAC-SHA256,
     then AES-256-GCM in 64 KiB segments (the STREAM construction, as Tink uses), with a password check in the header
     so a wrong password is told from a damaged file.
+  - `seed/`: "Add from photos", where Claude or Gemini looks at photos of the garden through the user's own
+    subscription. `SeedPrompt` writes the prompt (the place, the season, the numbers drawn on the photos, the allowed
+    words from `SeedWords`, and for a later round what the earlier rounds recorded, by key); it asks for no care,
+    amounts or schedules, which Pollenplot works out itself once the records exist. `SeedParser` finds the
+    `pollenplot-seed` block in an answer and reads it leniently within limits (metres become cm, boxes are
+    `[ymin, xmin, ymax, xmax]` on 0 to 1000, Gemini's own form), collecting problems rather than stopping.
+    `SeedMerge` joins the rounds by key, then by zone and name, with zones the garden has as `g1`, `g2` and so on.
+    `SeedResolver` names plants and animals from the knowledge bases (a cultivar or an unknown name becomes the
+    plant's own name) and places new zones on the Plot. `SeedMatch` pairs the assistant's plants with the models'
+    finds in the same photo and `SeedCheck` says whether the models agree, using `FoundMerge`'s and `Confidence`'s
+    existing numbers only; which items start ticked is Pollenplot's choice. `SeedFollowUps` lists what photos cannot
+    show (a zone's sun or soil, a line's flow, a pot's last fresh mix, a plant Pollenplot does not know).
 - `ml/`: pure-JVM model code that is checked on the JVM against reference outputs: the BERT `WordPieceTokenizer` and
   `TextEmbedder` (bge-small-en-v1.5 through ONNX Runtime). It compiles against the desktop ONNX Runtime API, which the
   Android runtime matches; the app brings the Android one. `TextEmbedderTest` compares tokens and vectors with
@@ -254,6 +266,21 @@ is always ready to tag.
   group), `PhotoReviewScreen` (shared by the Identify results and the Review
   queue) and `ReviewModel`, `ui/bees` the Bees tab and its three sections (`HoneySection`, `NativeSection`,
   `HotelSection`), each with its pages, editors and forms, and `ui/guides` a guide page (`GuideScreen`).
+- `app/seed`: "Add from photos" on the phone. `SeedSessionStore` keeps the session in `filesDir/seed` (its rounds,
+  each photo's number and kept photo, the `g` keys and the finds made where the assistant pointed) and the numbered
+  copies in `cacheDir/seed`, shared through the FileProvider. `SeedShare` makes the copies (no more than 1,600 pixels
+  across, the number drawn in the corner, written as a new JPEG without the original's location) and the intent to
+  Claude (`com.anthropic.claude`), Gemini (`com.google.android.apps.bard`) or the share sheet. `SeedPhotosWorker`
+  runs `SeedService.lookAtWaiting`, which keeps each photo as `PhotoOrigin.ASSISTANT`: BioCAP's pass and Gemma's
+  second opinion take them, but the Review queue leaves them out until the session ends, when they become `IMPORT`.
+  `SeedService` runs the rounds (ten photos each, a hundred in all, ended seven days after the last), reads answers
+  pasted or shared through `ReceiveAnswerActivity` and `AppContainer.seedInbox`, builds the review (looking with
+  `PhotoAnalysis.findAt` where the assistant pointed and the models found nothing), and imports through
+  `SeedImporter`, one transaction with an undo. A name of the assistant's that the user let stand is not recorded in
+  `IdHistory`. `ui/seed` holds `SeedModel` and `SeedScreen` (intro, sending a round, the review, its editors and the
+  summary), opened from Settings and from the setup's "Your garden" step. Tests set `container.lookAtSeedPhotos` and
+  run the models themselves, and call `forgetSharedFolders()` in `TestGarden.kt` before sharing a file, because
+  FileProvider keeps the first test's folders.
 - `app/library`: `LibraryPhotos` (one photo for each species in the plant library, from records on the Atlas of
   Living Australia, fetched when the plant is first shown and the user has agreed, kept in `cacheDir/library` with its
   credit; only licences that ask for a credit alone, `RecordPhoto.creditOnly`). `data/LibraryRepository` is the
@@ -274,7 +301,8 @@ is always ready to tag.
   their weed risk from it.
 - `AppContainer` builds the shared objects by hand. There is no dependency-injection library. Workers reach it through
   `PollenplotApp`. Tests that scan or review photos run with `@Config(application = TestApp::class)`, which gives the
-  container a `FakeGallery` and a `ScriptedIdentifier`; `TestPhotos` paints garden photos, and workers run through
+  container a `FakeGallery`, a `ScriptedIdentifier` and `WildlifeTestApp`'s fixed morning, so a plant's flowering
+  months do not depend on the day the tests run; `TestPhotos` paints garden photos, and workers run through
   `TestListenableWorkerBuilder` after `WorkManagerTestInitHelper.initializeTestWorkManager`.
 - `WildlifeTestApp` fixes the container's clock at 8 am on 28 October 2026 in Brisbane, and `DemoWildlife` seeds a
   year of sightings in `DemoGarden`. Tests that read dates run with the `en-rAU` qualifier, because Robolectric
@@ -399,7 +427,8 @@ it, so check it again when `targetSdk` goes past 36.
   restored with it. The read-only
   knowledge database is rebuilt from `app/src/main/assets/kb/` whenever its version changes.
 - Garden locations sent to online services (weather, ALA) are rounded to about 1 km. Photos never leave the phone,
-  except in a backup file the user saves.
+  except in a backup file the user saves, or as the numbered copies without their location that the user sends to
+  Claude or Gemini from "Add from photos".
 - Every write goes through `GardenRepository`, which also updates the FTS4 search index and links, or through
   `BeeRepository`, `NativeBeeRepository` and `HotelRepository` for bee records, which put hives and hotels in the
   same index. Room supports FTS4 but not FTS5, so the index

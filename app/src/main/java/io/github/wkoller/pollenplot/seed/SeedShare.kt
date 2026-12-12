@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,7 +25,14 @@ enum class SeedTarget(val packageName: String?) {
 
     fun installed(context: Context): Boolean {
         val name = packageName ?: return true
-        return runCatching { context.packageManager.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0)) }.isSuccess
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(name, 0)
+            }
+        }.isSuccess
     }
 }
 

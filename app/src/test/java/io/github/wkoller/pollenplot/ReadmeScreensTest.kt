@@ -46,6 +46,13 @@ import io.github.wkoller.pollenplot.ui.identify.IdentifyScreen
 import io.github.wkoller.pollenplot.ui.nav.AppRoot
 import io.github.wkoller.pollenplot.ui.theme.PollenplotTheme
 import kotlinx.coroutines.Dispatchers
+import io.github.wkoller.pollenplot.seed.SeedImporter
+import io.github.wkoller.pollenplot.seed.SeedNames
+import io.github.wkoller.pollenplot.seed.SeedService
+import io.github.wkoller.pollenplot.ui.seed.SeedLinks
+import io.github.wkoller.pollenplot.ui.seed.SeedModel
+import io.github.wkoller.pollenplot.ui.seed.SeedScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
@@ -167,6 +174,63 @@ class ReadmeScreensTest {
         shot("readme_identify")
     }
 
+    /**
+     * The review of "Add from photos" for three of the photos, with an answer written as Claude or Gemini would write
+     * it. The models agree on two plants, suggest another for the third, and had nothing to check for the fourth.
+     */
+    @Test
+    @Config(qualifiers = "en-rAU-w411dp-h1300dp-xhdpi")
+    fun aGardenFromPhotos() {
+        ready()
+        val container = app.container
+        val gallery = FakeGallery()
+        val uris = listOf("grevillea", "white-hibiscus", "lilac-flower").mapIndexed { i, name ->
+            gallery.add(i + 1L, container.clock.instant(), photo(name)).uri
+        }
+        // The models look at the photos in the order they were numbered.
+        val found = ArrayDeque(
+            listOf(
+                LabelScore("Grevillea banksii", 5_600),
+                LabelScore("Hibiscus heterophyllus", 7_600),
+                LabelScore("Plectranthus ciliatus", 6_800),
+            ),
+        )
+        lateinit var identifier: ScriptedIdentifier
+        identifier = ScriptedIdentifier { bitmap ->
+            if (identifier.scopes.last() == PhotoScope.ONE) {
+                emptyList()
+            } else {
+                listOf(FastPlantIdentifier.region(bitmap, MOST, mapOf(IdSource.AIY_PLANTS to listOfNotNull(found.removeFirstOrNull())), modelFlowering = true))
+            }
+        }
+        val analysis = PhotoAnalysis({ identifier }, container.photos, garden, container.knowledge, container.clock)
+        val importer = SeedImporter(
+            container.database, garden, container.pots, container.water, container.habitat, container.hotels, SeedNames({ it.name }, "Bee hotel"), container.clock,
+        )
+        val seed = SeedService(
+            app, container.seedStore, garden, analysis, container.photos, gallery, container.knowledge, container.settingsStore, importer, container.clock,
+        ) {}
+        runBlocking {
+            seed.startRound(uris)
+            seed.lookAtWaiting()
+            seed.receive(SEED_ANSWER)
+        }
+        val model = SeedModel(seed, container.knowledge, garden, container.water, container.pots, container.calendar, MutableStateFlow(null), container.clock)
+        compose.setContent {
+            PollenplotTheme(Settings(gardenState = AuState.QLD)) {
+                Surface {
+                    SeedScreen(
+                        model = model, views = container.views, plantNames = { emptyList() }, hasAccuratePack = true,
+                        links = SeedLinks({}, {}, {}, {}, {}, {}), onBack = {}, onDone = {},
+                    )
+                }
+            }
+        }
+        compose.scrollTo(hasText("Use Plectranthus", substring = true))
+        compose.scrollTo(hasText("Rounds"))
+        shot("readme_seed")
+    }
+
     private fun ready() = runBlocking {
         app.container.knowledge.await()
         app.container.knowledge.awaitFauna()
@@ -255,5 +319,26 @@ class ReadmeScreensTest {
     private companion object {
         /** Most of the frame, as the camera's square guide would hold it. */
         val MOST = BoxBp(800, 800, 9_200, 9_200)
+
+        /** An answer about the three photos, with each plant's box where the photo shows it. */
+        val SEED_ANSWER = """
+            I can see a sunny native strip with a grevillea and a native rosella, and a shady corner with a lilac flower.
+
+            ```pollenplot-seed
+            {"format": "pollenplot-seed", "version": 1, "round": 1,
+             "photos": [{"n": 1, "shows": "Grevillea in the native strip"}, {"n": 2, "shows": "Native rosella in flower"},
+                        {"n": 3, "shows": "Lilac flowers in the hive corner"}],
+             "zones": [
+              {"key": "z1", "name": "Front native strip", "kind": "garden_bed", "sun": "full_sun", "soil": "sand", "mulched": true},
+              {"key": "z2", "name": "Hive corner", "kind": "hive_corner", "sun": "part_shade"}
+             ],
+             "plants": [
+              {"key": "p1", "zone": "z1", "scientific": "Grevillea", "common": "Pink grevillea", "quantity": 2, "sure": "high", "seen": [{"photo": 1, "box": [80, 80, 920, 920]}]},
+              {"key": "p2", "zone": "z1", "scientific": "Hibiscus heterophyllus", "common": "Native rosella", "quantity": 1, "sure": "high", "seen": [{"photo": 2, "box": [80, 80, 920, 920]}]},
+              {"key": "p3", "zone": "z1", "scientific": "Lomandra longifolia", "quantity": 5, "sure": "medium", "seen": [{"photo": 1}]},
+              {"key": "p4", "zone": "z2", "scientific": "Salvia leucantha", "common": "Mexican bush sage", "quantity": 1, "sure": "medium", "seen": [{"photo": 3, "box": [80, 80, 920, 920]}]}
+             ]}
+            ```
+        """.trimIndent()
     }
 }
