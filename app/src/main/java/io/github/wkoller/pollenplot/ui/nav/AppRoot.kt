@@ -133,6 +133,9 @@ import io.github.wkoller.pollenplot.ui.settings.BackupScreen
 import io.github.wkoller.pollenplot.ui.settings.ExportScreen
 import io.github.wkoller.pollenplot.ui.settings.SettingsScreen
 import io.github.wkoller.pollenplot.ui.setup.SetupScreen
+import io.github.wkoller.pollenplot.ui.seed.SeedLinks
+import io.github.wkoller.pollenplot.ui.seed.SeedModel
+import io.github.wkoller.pollenplot.ui.seed.SeedScreen
 import io.github.wkoller.pollenplot.ui.water.LineEditorScreen
 import io.github.wkoller.pollenplot.ui.water.WaterScreen
 import io.github.wkoller.pollenplot.ui.weeds.CompareScreen
@@ -231,6 +234,7 @@ fun AppRoot(
             open == MainActivity.OPEN_PLOT -> openTab(TopLevelTab.PLOT)
             open == MainActivity.OPEN_COMPOST -> navController.navigate(CompostRoute) { launchSingleTop = true }
             open == MainActivity.OPEN_CALENDAR -> navController.navigate(CalendarRoute) { launchSingleTop = true }
+            open == MainActivity.OPEN_SEED -> navController.navigate(SeedRoute()) { launchSingleTop = true }
             open != null && open.startsWith(MainActivity.OPEN_GUIDE) -> navController.navigate(GuideRoute(open.removePrefix(MainActivity.OPEN_GUIDE)))
             else -> return@LaunchedEffect
         }
@@ -884,6 +888,7 @@ fun AppRoot(
                             onOpenBackup = { navController.navigate(BackupRoute) },
                             onOpenAbout = { navController.navigate(AboutRoute) },
                             onSetUpAgain = { navController.navigate(SetupRoute(again = true)) },
+                            onOpenSeed = { navController.navigate(SeedRoute()) },
                             onOpenBees = { openTab(TopLevelTab.BEES) },
                             onOpenWater = { openTab(TopLevelTab.WATER) },
                             notifications = container.notifications,
@@ -892,7 +897,11 @@ fun AppRoot(
                     composable<SetupRoute> { entry ->
                         val again = entry.toRoute<SetupRoute>().again
                         val model = viewModel { GardenLocationModel(container.places, container.location, container.settingsStore) }
+                        val seeded by entry.savedStateHandle.getStateFlow<Boolean?>(SEEDED, null).collectAsStateWithLifecycle()
                         SetupScreen(
+                            seeded = seeded,
+                            onSeed = { navController.navigate(SeedRoute(setup = true)) },
+                            onSeededSeen = { entry.savedStateHandle[SEEDED] = null },
                             location = model,
                             settings = container.settingsStore,
                             meaning = container.meaning,
@@ -909,6 +918,39 @@ fun AppRoot(
                                 navController.navigate(PlotRoute) { popUpTo<SetupRoute> { inclusive = true } }
                             }
                         }
+                    }
+                    composable<SeedRoute> { entry ->
+                        val setup = entry.toRoute<SeedRoute>().setup
+                        val model = viewModel {
+                            SeedModel(container.seed, container.knowledge, container.garden, container.water, container.pots, container.calendar, container.seedInbox, container.clock)
+                        }
+                        val packs by container.accurate.state.collectAsStateWithLifecycle()
+                        SeedScreen(
+                            model = model,
+                            views = container.views,
+                            plantNames = { container.analysis.plantNames() },
+                            hasAccuratePack = packs.let { container.accurate.ready },
+                            links = SeedLinks(
+                                zone = { navController.navigate(ZoneEditRoute(it)) },
+                                line = { navController.navigate(LineEditRoute(it)) },
+                                plant = { navController.navigate(PlantRoute(it)) },
+                                freshMix = { navController.navigate(PlantEventRoute(it)) },
+                                job = openCalendarItem,
+                                models = { navController.navigate(ModelsRoute) },
+                            ),
+                            onBack = back,
+                            onDone = { added ->
+                                when {
+                                    setup -> {
+                                        navController.previousBackStackEntry?.savedStateHandle?.set(SEEDED, added)
+                                        navController.popBackStack()
+                                    }
+                                    // What was added is on the Plot, so that is where the user goes next.
+                                    added -> openTab(TopLevelTab.PLOT)
+                                    else -> navController.popBackStack()
+                                }
+                            },
+                        )
                     }
                     composable<ExportRoute> { entry ->
                         val focus = entry.toRoute<ExportRoute>().focus

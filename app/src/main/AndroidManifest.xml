@@ -19,6 +19,12 @@
     <!-- To say when a scan has found plants. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- "Add from photos" offers to send to Claude or Gemini only when the app is on the phone. -->
+    <queries>
+        <package android:name="com.anthropic.claude" />
+        <package android:name="com.google.android.apps.bard" />
+    </queries>
+
     <application
         android:name=".PollenplotApp"
         android:allowBackup="true"
@@ -39,6 +45,31 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Takes an answer for "Add from photos" shared from Claude, Gemini or another app, as text or a file. -->
+        <activity
+            android:name=".seed.ReceiveAnswerActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="@string/seed_receive_label"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
         <!-- Shares a report the user chose to send, from the app's own cache, with the app they pick. -->

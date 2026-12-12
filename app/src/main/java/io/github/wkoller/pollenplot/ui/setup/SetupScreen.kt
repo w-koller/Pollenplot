@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,7 +95,7 @@ import kotlinx.coroutines.withContext
 import java.time.Clock
 
 /** The steps of the setup, in order. */
-private enum class SetupStep { WELCOME, LOCATION, MODELS, ZONES, PERMISSIONS }
+private enum class SetupStep { WELCOME, LOCATION, MODELS, START, ZONES, PERMISSIONS }
 
 /** The zones that can be ticked: every kind but "other", which has no name to start from. */
 private val SETUP_KINDS = ZoneKind.entries.filter { it != ZoneKind.OTHER }
@@ -107,8 +108,9 @@ private val TickedSaver = listSaver<Map<ZoneKind, String>, String>(
 
 /**
  * The setup shown when Pollenplot is first opened, and from Settings › Set up again: a welcome, the garden's location,
- * the models to download, the first zones, then notifications and photo scanning. Every step can be skipped, and
- * finishing or skipping the setup marks it done.
+ * the models to download, the garden from photos ([onSeed]) or its first zones, then notifications and photo scanning.
+ * Every step can be skipped, and finishing or skipping the setup marks it done. When "Add from photos" added something
+ * ([seeded]), the zones step is passed over.
  */
 @Composable
 fun SetupScreen(
@@ -121,10 +123,18 @@ fun SetupScreen(
     gallery: Gallery,
     notifications: Notifications,
     clock: Clock,
+    seeded: Boolean? = null,
+    onSeed: () -> Unit = {},
+    onSeededSeen: () -> Unit = {},
     onDone: () -> Unit,
 ) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     val step = SetupStep.entries[index]
+    LaunchedEffect(seeded) {
+        if (seeded == null) return@LaunchedEffect
+        if (seeded && step == SetupStep.START) index = SetupStep.PERMISSIONS.ordinal
+        onSeededSeen()
+    }
     val scope = rememberCoroutineScope()
     val finish: () -> Unit = {
         scope.launch {
@@ -152,6 +162,9 @@ fun SetupScreen(
         }
         SetupStep.MODELS -> SetupScaffold(index, stringResource(R.string.setup_models_title), previous, onSkip = next, onNext = next) { padding ->
             ModelsContent(meaning, accurate, gemma, padding, setup = true)
+        }
+        SetupStep.START -> SetupScaffold(index, stringResource(R.string.setup_start_title), previous, onSkip = { index = SetupStep.PERMISSIONS.ordinal }, onNext = next) { padding ->
+            StartChoice(padding, onSeed, onZones = next)
         }
         SetupStep.ZONES -> ZonesStep(index, garden, settings, previous, next)
         SetupStep.PERMISSIONS -> SetupScaffold(
@@ -231,7 +244,7 @@ private fun Welcome(padding: PaddingValues) {
     val steps = listOf(
         R.drawable.ic_location_on to R.string.setup_welcome_step_location,
         R.drawable.ic_photo_camera to R.string.setup_welcome_step_models,
-        R.drawable.ic_grid_on to R.string.setup_welcome_step_zones,
+        R.drawable.ic_grid_on to R.string.setup_welcome_step_start,
         R.drawable.ic_notifications to R.string.setup_welcome_step_permissions,
     )
     Column(
@@ -262,6 +275,31 @@ private fun Welcome(padding: PaddingValues) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Spacing.xl),
         )
+    }
+}
+
+/** The two ways to start the garden: from photos with Claude or Gemini, or by choosing zones. */
+@Composable
+private fun StartChoice(padding: PaddingValues, onSeed: () -> Unit, onZones: () -> Unit) {
+    val choices = listOf(
+        Triple(R.drawable.ic_add_photo_alternate, R.string.setup_start_photos to R.string.setup_start_photos_body, onSeed),
+        Triple(R.drawable.ic_grid_on, R.string.setup_start_zones to R.string.setup_start_zones_body, onZones),
+    )
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item {
+            Text(stringResource(R.string.setup_start_body), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(Spacing.l))
+        }
+        items(choices.size) { i ->
+            val (icon, words, onClick) = choices[i]
+            GroupedItem(
+                index = i,
+                count = choices.size,
+                onClick = onClick,
+                leading = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                supporting = { Text(stringResource(words.second)) },
+                trailing = { Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = null) },
+            ) { Text(stringResource(words.first), style = MaterialTheme.typography.titleMedium) }
+        }
     }
 }
 

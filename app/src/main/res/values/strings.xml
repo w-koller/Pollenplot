@@ -1725,6 +1725,7 @@
     <string name="seed_title">Add from photos</string>
     <string name="settings_seed">Add from photos</string>
     <string name="settings_seed_body">Claude or Gemini can look at photos of your garden and tell Pollenplot what grows where.</string>
+    <string name="seed_receive_label">Add to Pollenplot</string>
     <string name="setup_welcome_step_start">Your garden, from photos or zone by zone</string>
     <string name="setup_start_title">Your garden</string>
     <string name="setup_start_body">Pollenplot can start your garden from photos with Claude or Gemini, through your own account with them. You can also choose your first zones yourself, or skip this step and add them later.</string>
@@ -1803,6 +1804,7 @@
     <string name="seed_zone_soil">Soil</string>
     <string name="seed_not_recorded">Not recorded</string>
     <string name="seed_zone_name_needed">Please give the zone a name.</string>
+    <string name="seed_save">Save</string>
     <string name="seed_no_zone">Plants without a zone</string>
     <string name="seed_plant_in_pot">In a pot</string>
     <string name="seed_check_agrees">The models agree</string>
@@ -1923,7 +1925,6 @@
     <string name="setup_welcome_steps">Setup takes a few minutes, in four steps.</string>
     <string name="setup_welcome_step_location">Where your garden is</string>
     <string name="setup_welcome_step_models">The models that identify plants and animals</string>
-    <string name="setup_welcome_step_zones">Your first zones</string>
     <string name="setup_welcome_step_permissions">Notifications and photos</string>
     <string name="setup_welcome_later">Every step can be skipped and changed later in Settings.</string>
     <string name="setup_welcome_start">Start</string>

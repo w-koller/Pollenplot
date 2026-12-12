@@ -57,6 +57,9 @@ class MainActivity : ComponentActivity() {
         const val OPEN_COMPOST = "compost"
         const val OPEN_CALENDAR = "calendar"
 
+        /** Opens "Add from photos", where an answer shared with Pollenplot waits in the container's inbox. */
+        const val OPEN_SEED = "seed"
+
         /** Opens a guide page, named after this prefix, such as "guide:native/hive-care". */
         const val OPEN_GUIDE = "guide:"
     }

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The only files Pollenplot shares: reports made for sharing, in the cache. -->
+<!-- The only files Pollenplot shares: reports made for sharing, and the numbered copies of photos without their
+     location that the user sends to Claude or Gemini from "Add from photos", both in the cache. -->
 <paths>
     <cache-path name="reports" path="reports/" />
+    <cache-path name="seed" path="seed/" />
 </paths>

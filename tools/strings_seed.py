@@ -4,6 +4,7 @@ STRINGS = {
     "seed_title": "Add from photos",
     "settings_seed": "Add from photos",
     "settings_seed_body": "Claude or Gemini can look at photos of your garden and tell Pollenplot what grows where.",
+    "seed_receive_label": "Add to Pollenplot",
 
     # Setup
     "setup_welcome_step_start": "Your garden, from photos or zone by zone",
@@ -108,6 +109,7 @@ STRINGS = {
     "seed_zone_soil": "Soil",
     "seed_not_recorded": "Not recorded",
     "seed_zone_name_needed": "Please give the zone a name.",
+    "seed_save": "Save",
     "seed_no_zone": "Plants without a zone",
     "seed_plant_in_pot": "In a pot",
     "seed_check_agrees": "The models agree",
