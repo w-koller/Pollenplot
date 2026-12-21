@@ -26,6 +26,7 @@ STRINGS = {
     "ask_intro_garden": "Please ask about your whole garden, such as which plants feed birds or where frogs were "
     "seen.",
     "ask_open": "Ask Gemma",
+    "ask_new_chat": "Start a new conversation",
 
     # The questions the Ask screen offers, the greeting, and what it shows while it reads the garden. Every question
     # is checked against GardenAssistantGuard, so none of them gets the app's own answer instead of Gemma's.

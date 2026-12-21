@@ -314,6 +314,7 @@ fun AppRoot(
                             onLibrary = { navController.navigate(LibraryRoute()) },
                             onGraveyard = { navController.navigate(GraveyardRoute) },
                             onCompost = { navController.navigate(CompostRoute) },
+                            onSeed = { navController.navigate(SeedRoute()) },
                             onCalendar = { navController.navigate(CalendarRoute) },
                             settings = container.settingsStore,
                             garden = container.garden,
@@ -395,6 +396,7 @@ fun AppRoot(
                         val cleanScope = rememberCoroutineScope()
                         val cleanNotices = LocalNotices.current
                         val cleanedText = stringResource(R.string.water_cleaned_notice)
+                        val zoneResources = LocalResources.current
                         ZoneDetailScreen(
                             views = container.views,
                             zoneId = id,
@@ -430,6 +432,13 @@ fun AppRoot(
                             onOpenHive = { navController.navigate(HiveRoute(it)) },
                             onOpenNativeHive = { navController.navigate(NativeHiveRoute(it)) },
                             onOpenHotel = { navController.navigate(HotelRoute(it)) },
+                            onWatered = { lineId, name ->
+                                cleanScope.launch {
+                                    val watering = Watering(container.water.newId(), lineId, if (lineId == null) id else null, LocalDate.now(container.clock))
+                                    container.water.recordWatering(watering)
+                                    cleanNotices?.show(zoneResources.getString(R.string.water_watered_notice, name)) { container.water.deleteWatering(watering.id) }
+                                }
+                            },
                         )
                     }
                     composable<CalendarRoute> {
@@ -501,6 +510,8 @@ fun AppRoot(
                             onRecordHarvest = { navController.navigate(HarvestRoute(id)) },
                             onOpenHarvest = { navController.navigate(HarvestRoute(id, it)) },
                             onRecordPruning = { navController.navigate(PlantEventRoute(id, pruning = true)) },
+                            onOpenZone = { navController.navigate(ZoneRoute(it)) },
+                            onOpenPlant = { navController.navigate(PlantRoute(it)) },
                         )
                     }
                     composable<HarvestRoute> { entry ->

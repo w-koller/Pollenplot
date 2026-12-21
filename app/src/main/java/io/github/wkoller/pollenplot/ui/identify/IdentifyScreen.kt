@@ -459,21 +459,38 @@ private fun Results(
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(
-                stringResource(
-                    when {
-                        animal != null -> R.string.identify_animal_note
-                        model.field -> R.string.field_note
-                        accurateReady -> R.string.identify_accurate_note
-                        else -> R.string.identify_model_note
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // Without the pack the quick model rarely knows an Australian plant, so the pack is offered here.
-            if (animal == null && !accurateReady && onOpenModels != null) {
-                OutlinedButton(onClick = onOpenModels) { Text(stringResource(R.string.identify_get_pack)) }
+            // Without the accurate pack, a compact inline banner explains the quick model and offers the download
+            // without pushing the first suggestion card off the screen.
+            if (animal == null && !accurateReady && !model.field && onOpenModels != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text(
+                            stringResource(R.string.identify_quick_note),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.TextButton(onClick = onOpenModels, contentPadding = PaddingValues(0.dp)) {
+                            Text(stringResource(R.string.identify_get_pack))
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    stringResource(
+                        when {
+                            animal != null -> R.string.identify_animal_note
+                            model.field -> R.string.field_note
+                            accurateReady -> R.string.identify_accurate_note
+                            else -> R.string.identify_model_note
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         bottom = {

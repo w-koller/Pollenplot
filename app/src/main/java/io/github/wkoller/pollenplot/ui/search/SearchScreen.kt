@@ -85,6 +85,7 @@ fun SearchScreen(
     places: Flow<Map<String, String>> = flowOf(emptyMap()),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var browseKind by rememberSaveable { mutableStateOf<String?>(null) }
     var kindFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var zoneFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val zoneOf by places.collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -116,13 +117,63 @@ fun SearchScreen(
                     onValueChange = { query = it },
                     label = { Text(stringResource(R.string.search_label)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.search_clear))
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(Spacing.l).focusRequester(focus),
                 )
             }
             if (query.isBlank()) {
-                item {
-                    Text(stringResource(R.string.search_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.l))
+                val growing = plants.filter { it.isGrowing }
+                if (zones.isNotEmpty() || growing.isNotEmpty()) {
+                    item(key = "browse") {
+                        Column(Modifier.padding(bottom = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            Text(
+                                stringResource(R.string.search_browse),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(horizontal = Spacing.l).semantics { heading() },
+                            )
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.l),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                            ) {
+                                if (zones.isNotEmpty()) {
+                                    val on = browseKind == SearchKind.ZONE.name
+                                    ChoiceChip(
+                                        selected = on,
+                                        onClick = { browseKind = if (on) null else SearchKind.ZONE.name },
+                                        label = { Text(stringResource(R.string.search_kind_zones)) },
+                                    )
+                                }
+                                if (growing.isNotEmpty()) {
+                                    val on = browseKind == SearchKind.PLANT.name
+                                    ChoiceChip(
+                                        selected = on,
+                                        onClick = { browseKind = if (on) null else SearchKind.PLANT.name },
+                                        label = { Text(stringResource(R.string.search_kind_plants)) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                when (browseKind) {
+                    SearchKind.ZONE.name -> items(zones, key = { "browse-zone-" + it.zone.id }) { zone ->
+                        ZoneCard(zone, onClick = { onOpenZone(zone.zone.id) }, modifier = Modifier.padding(horizontal = Spacing.l, vertical = 6.dp))
+                    }
+                    SearchKind.PLANT.name -> items(growing.sortedBy { it.title.lowercase() }, key = { "browse-plant-" + it.plant.id }) { plant ->
+                        PlantRow(plant, onClick = { onOpenPlant(plant.plant.id) })
+                    }
+                    else -> item {
+                        Text(stringResource(R.string.search_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.l))
+                    }
                 }
                 return@LazyColumn
             }

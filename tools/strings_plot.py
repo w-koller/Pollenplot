@@ -100,6 +100,8 @@ STRINGS = {
     "zone_preview_no_plants": "This zone has no plants yet.",
     "plot_unzoned": "Plants without a zone",
     "plot_zoned_empty_body": "Your plants are listed below. Zones are the areas of your yard, and you can add one to place your plants on the plot.",
+    "search_clear": "Clear search",
+    "search_browse": "Browse by kind",
 
     # Kinds of zone
     "kind_garden_bed": "Garden bed",

@@ -83,8 +83,7 @@ class PotFlowTest {
         val ids = seed()
         show(ids.lemon)
         waitFor(hasText("Light"))
-        compose.scrollTo(hasText("Add pot details"))
-        compose.onNodeWithText("Add pot details").performClick()
+        compose.recordFromMenu("Add pot details")
 
         waitFor(hasText("Material"))
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("40")

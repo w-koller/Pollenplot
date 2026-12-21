@@ -5,6 +5,7 @@ import io.github.wkoller.pollenplot.domain.garden.PlantStatus
 import io.github.wkoller.pollenplot.domain.garden.Zone
 import io.github.wkoller.pollenplot.domain.irrigation.Pairing
 import io.github.wkoller.pollenplot.domain.irrigation.PairingNote
+import io.github.wkoller.pollenplot.domain.irrigation.PlanReason
 import io.github.wkoller.pollenplot.domain.irrigation.PlannedWatering
 import io.github.wkoller.pollenplot.domain.irrigation.PotsBeforeHeat
 import io.github.wkoller.pollenplot.domain.irrigation.Runoff
@@ -45,9 +46,16 @@ data class PotsWarning(val zones: List<Zone>, val maxTenthsC: Int)
 
 /**
  * How a zone is watered and when next, for the Plot and the zone's page: its [line], or null when it is watered by
- * hand, the next watering the forecast holds, and the plants on its line that pairing flags.
+ * hand, the next watering the forecast holds, the plants on its line that pairing flags, when it was last watered, and
+ * whether a watering is due today.
  */
-data class ZoneWatering(val line: WateringLine?, val next: PlannedWatering?, val pairing: List<PairingNote>)
+data class ZoneWatering(
+    val line: WateringLine?,
+    val next: PlannedWatering?,
+    val pairing: List<PairingNote>,
+    val lastWatered: LocalDate? = null,
+    val due: Boolean = false,
+)
 
 data class WaterState(
     val today: LocalDate,
@@ -128,8 +136,12 @@ class WaterViews(
             )
         }
         val zoneWatering = lines.flatMap { view ->
-            view.line.zoneIds.map { id -> id to ZoneWatering(view.line, view.week.firstOrNull(), view.pairing.filter { it.plant.zoneId == id }) }
-        }.toMap() + byHand.associate { it.zone.id to ZoneWatering(null, it.week.firstOrNull(), emptyList()) }
+            view.line.zoneIds.map { id ->
+                id to ZoneWatering(view.line, view.week.firstOrNull(), view.pairing.filter { it.plant.zoneId == id }, view.lastWatered, view.plan.reason == PlanReason.DUE)
+            }
+        }.toMap() + byHand.associate {
+            it.zone.id to ZoneWatering(null, it.week.firstOrNull(), emptyList(), it.lastWatered, it.plan.reason == PlanReason.DUE)
+        }
         WaterState(
             today = today,
             hasPlace = current.gardenPlace != null,

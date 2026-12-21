@@ -197,7 +197,7 @@ class SeedFlowTest {
         compose.offMain { container.seed.lookAtWaiting() }
         copy(ROUND_TWO)
         compose.onNodeWithText("Paste the answer").performClick()
-        waitFor(hasText("Round 2"))
+        compose.scrollTo(hasText("Round 2"))
         compose.scrollTo(hasText("3 plants"))
         shot("seed_rounds")
 

@@ -14,8 +14,11 @@ STRINGS = {
     "today_kind_mites": "a mite check",
     "today_clean_hotel": "%1$s could do with a clean-out this spring.",
     "today_pots_heat": "Please water the pots in %1$s deeply today, because tomorrow is forecast to reach %2$s °C.",
+    "today_hide": "Hide today's jobs",
+    "today_show": "Show today's jobs",
 }
 
 PLURALS = {
     "today_water_minutes": {"one": "Please water %1$s, for %2$d minute.", "other": "Please water %1$s, for %2$d minutes."},
+    "today_jobs": {"one": "%d job due", "other": "%d jobs due"},
 }

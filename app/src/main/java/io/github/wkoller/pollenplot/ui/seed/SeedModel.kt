@@ -256,6 +256,25 @@ class SeedModel(
 
     fun toggleFound(id: String, on: Boolean) = _choices.update { it.copy(alsoFound = if (on) it.alsoFound + id else it.alsoFound - id) }
 
+    /** Ticks or clears every addable record in [review]. */
+    fun selectAll(review: SeedReview, on: Boolean) = _choices.update { chosen ->
+        val draft = review.draft
+        chosen.copy(
+            zones = chosen.zones.mapValues { (key, c) ->
+                val zone = draft.zones.firstOrNull { it.key == key }
+                val canAdd = zone == null || zone.existing == null || zone.sun != null || zone.soil != null
+                c.copy(add = on && canAdd)
+            },
+            plants = chosen.plants.mapValues { (_, c) -> c.copy(add = on) },
+            structures = if (on) draft.structures.indices.toSet() else emptySet(),
+            watering = if (on) draft.watering.indices.toSet() else emptySet(),
+            waterFeatures = if (on) draft.waterFeatures.indices.toSet() else emptySet(),
+            beeHotels = if (on) draft.beeHotels.indices.toSet() else emptySet(),
+            animals = if (on) draft.animals.indices.toSet() else emptySet(),
+            alsoFound = if (on) review.alsoFound.map { it.id }.toSet() else emptySet(),
+        )
+    }
+
     /** Adds what was chosen, then shows the summary. */
     fun import() {
         val review = (_stage.value as? SeedStage.Review)?.review ?: return

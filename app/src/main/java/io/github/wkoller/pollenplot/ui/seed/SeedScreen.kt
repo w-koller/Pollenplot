@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,8 +37,11 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,6 +105,7 @@ import io.github.wkoller.pollenplot.ui.components.checkedRowColors
 import io.github.wkoller.pollenplot.ui.components.formField
 import io.github.wkoller.pollenplot.ui.components.listPadding
 import io.github.wkoller.pollenplot.ui.components.readable
+import io.github.wkoller.pollenplot.ui.components.readableSides
 import io.github.wkoller.pollenplot.ui.components.rememberFormCheck
 import io.github.wkoller.pollenplot.ui.plants.icon
 import io.github.wkoller.pollenplot.ui.plants.label
@@ -512,6 +517,8 @@ private fun ReviewStage(
     val count = choices.count
     val noneChosen = stringResource(R.string.seed_import_none)
     val notices = LocalNotices.current
+    val haptics = LocalHapticFeedback.current
+    val hasItems = !review.isEmpty || review.alsoFound.isNotEmpty()
     DetailScaffold(
         title = stringResource(R.string.seed_review_title),
         onBack = onBack,
@@ -520,17 +527,43 @@ private fun ReviewStage(
                 Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.seed_discard))
             }
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { if (count == 0) notices?.show(noneChosen) else model.import() }) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                Text(pluralStringResource(R.plurals.seed_import_count, count, count), modifier = Modifier.padding(start = Spacing.m))
+        // A docked bottom bar replaces the floating button so "Add N records" never overlaps card actions, and the
+        // scaffold places snackbars above it.
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+                FlowRow(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Spacing.l, vertical = Spacing.m),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.m, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (hasItems) {
+                        TextButton(onClick = { model.selectAll(review, count == 0) }) {
+                            Text(stringResource(if (count == 0) R.string.seed_select_all else R.string.seed_select_none))
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            if (count == 0) {
+                                notices?.show(noneChosen)
+                            } else {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                model.import()
+                            }
+                        },
+                    ) {
+                        Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+                        Text(pluralStringResource(R.plurals.seed_import_count, count, count), modifier = Modifier.padding(start = Spacing.s))
+                    }
+                }
             }
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding)) {
-            rounds(review, onSend = model::send, onPasteAgain = model::send, onRemove = { removing = it }, onAddMore = choosePhotos)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = listPadding(padding),
+        ) {
             notes(review, hasAccuratePack, links)
-            photos(review)
             if (loaded != null) {
                 zonesAndPlants(review, choices, loaded, model, onEditZone = { editingZone = it }, onEditPlant = { editingPlant = it })
                 alsoFound(review, choices, loaded, model)
@@ -539,6 +572,8 @@ private fun ReviewStage(
             if (review.isEmpty && review.alsoFound.isEmpty()) {
                 item { Text(stringResource(R.string.seed_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(Spacing.l)) }
             }
+            photos(review)
+            rounds(review, onSend = model::send, onPasteAgain = model::send, onRemove = { removing = it }, onAddMore = choosePhotos)
             if (review.draft.notes.isNotEmpty()) {
                 item { SectionHeading(stringResource(R.string.seed_notes)) }
                 item {

@@ -44,4 +44,11 @@ class AskModel(private val assistant: Assistant, val subject: AskSubject) : View
     fun stop() {
         assistant.stop()
     }
+
+    /** Clears the conversation so the user can start fresh from the suggested questions. */
+    fun reset() {
+        job?.cancel()
+        assistant.stop()
+        _exchanges.value = emptyList()
+    }
 }

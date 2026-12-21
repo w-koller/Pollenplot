@@ -14,14 +14,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,26 +90,52 @@ fun TodayCard(
     onFlushed: ((TodayItem.PotCare) -> Unit)? = null,
 ) {
     if (state.isEmpty) return
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    val checks = state.items.filterIsInstance<TodayItem.HiveCheck>().groupBy { it.hive }
+    val jobCount = checks.size + state.items.count { it !is TodayItem.HiveCheck } + (if (state.reviews > 0) 1 else 0) + (if (state.weeds > 0) 1 else 0)
+    val hasUrgent = state.items.any { (it is TodayItem.HiveCheck && it.overdue) || it is TodayItem.HotDay || it is TodayItem.PotsBeforeHeat }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth().heightIn(max = maxHeight),
     ) {
-        // The card closes up smoothly when a job is done and its line leaves.
+        // The card closes up smoothly when a job is done and its line leaves, or when the user collapses it to see more of the map.
         Column(
             Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-                .then(if (maxHeight.isSpecified) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .then(if (maxHeight.isSpecified && !collapsed) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
-            Text(
-                stringResource(R.string.today_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs).semantics { heading() },
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Text(
+                    stringResource(R.string.today_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (collapsed) {
+                    Text(
+                        pluralStringResource(R.plurals.today_jobs, jobCount, jobCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (hasUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Box(Modifier.weight(1f))
+                }
+                IconButton(onClick = { collapsed = !collapsed }) {
+                    Icon(
+                        painterResource(if (collapsed) R.drawable.ic_arrow_downward else R.drawable.ic_arrow_upward),
+                        contentDescription = stringResource(if (collapsed) R.string.today_show else R.string.today_hide),
+                    )
+                }
+            }
+            if (collapsed) return@Column
             // A hive's checks share one line, so a new hive does not fill the card.
-            val checks = state.items.filterIsInstance<TodayItem.HiveCheck>().groupBy { it.hive }
             for ((hive, due) in checks) {
                 val words = listWords()
                 val kinds = mutableListOf<String>()
@@ -251,7 +282,15 @@ private fun Line(icon: Int, kind: JobKind, text: String, onClick: () -> Unit, do
             Box(Modifier.size(DOT).clip(CircleShape).background(dot.container), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), contentDescription = null, tint = dot.content, modifier = Modifier.size(IconSize.small))
             }
-            Text(text, style = MaterialTheme.typography.bodyLarge)
+            Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            if (done == null) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_forward),
+                    contentDescription = null,
+                    tint = LocalContentColor.current.copy(alpha = 0.6f),
+                    modifier = Modifier.size(IconSize.small),
+                )
+            }
         }
     }
     val button: @Composable (Modifier) -> Unit = { modifier ->

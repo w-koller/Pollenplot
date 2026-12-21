@@ -91,6 +91,7 @@ STRINGS = {
     "wildlife_by_month": "Month by month",
     "wildlife_notices": "Animals to know about",
     "wildlife_group_chip": "%1$s: %2$d",
+    "wildlife_filter_all": "Show all",
     "wildlife_new_badge": "New to your yard",
     "wildlife_recent": "Recent sightings",
     "wildlife_nearby": "Recorded near you",

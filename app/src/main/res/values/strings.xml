@@ -22,6 +22,7 @@
     <string name="ask_intro_animal">Please ask anything about the %1$s, such as what it eats or how to help it.</string>
     <string name="ask_intro_garden">Please ask about your whole garden, such as which plants feed birds or where frogs were seen.</string>
     <string name="ask_open">Ask Gemma</string>
+    <string name="ask_new_chat">Start a new conversation</string>
     <string name="ask_greeting_morning">Good morning.</string>
     <string name="ask_greeting_afternoon">Good afternoon.</string>
     <string name="ask_greeting_evening">Good evening.</string>
@@ -769,6 +770,8 @@
     <string name="identify_model_note">These suggestions come from the quick model on your phone, which knows few plants that grow in Australia and is often wrong about them. The accurate pack knows many more. Please press “It is another plant” if none of the suggestions is right.</string>
     <string name="identify_accurate_note">These suggestions come from the accurate pack on your phone. Its first suggestion is not always right, so please check the others, and press “It is another plant” if none of them is right.</string>
     <string name="identify_get_pack">Get the accurate pack</string>
+    <string name="identify_quick_note">These suggestions come from the quick model, which knows few Australian plants.</string>
+    <string name="photo_enlarge">Show the photo full screen</string>
     <string name="identify_failed_title">The photo could not be identified.</string>
     <string name="identify_failed">Please try again. Nothing was added to your garden.</string>
     <string name="confidence_high">Likely</string>
@@ -1326,6 +1329,8 @@
     <string name="zone_preview_no_plants">This zone has no plants yet.</string>
     <string name="plot_unzoned">Plants without a zone</string>
     <string name="plot_zoned_empty_body">Your plants are listed below. Zones are the areas of your yard, and you can add one to place your plants on the plot.</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_browse">Browse by kind</string>
     <string name="kind_garden_bed">Garden bed</string>
     <string name="kind_veg_patch">Veg patch</string>
     <string name="kind_orchard">Orchard</string>
@@ -1786,6 +1791,10 @@
     <string name="seed_round_paste_again">Paste again</string>
     <string name="seed_round_remove">Remove round</string>
     <string name="seed_round_removed">Removed round %1$d.</string>
+    <string name="seed_round_options">Show options for round %1$d</string>
+    <string name="seed_round_hide_options">Hide options for round %1$d</string>
+    <string name="seed_select_all">Select all</string>
+    <string name="seed_select_none">Clear all</string>
     <string name="seed_add_more">Add more photos</string>
     <string name="seed_checking">Checking the plants with Pollenplot\'s models, %1$d of %2$d done.</string>
     <string name="seed_refresh">Check again</string>
@@ -2008,6 +2017,8 @@
     <string name="today_kind_mites">a mite check</string>
     <string name="today_clean_hotel">%1$s could do with a clean-out this spring.</string>
     <string name="today_pots_heat">Please water the pots in %1$s deeply today, because tomorrow is forecast to reach %2$s °C.</string>
+    <string name="today_hide">Hide today\'s jobs</string>
+    <string name="today_show">Show today\'s jobs</string>
     <string name="water_et0">Today\'s reference evapotranspiration (ET₀) is %1$s mm.</string>
     <string name="water_rain_week">%1$s mm of rain counted in the last week.</string>
     <string name="water_weather_credit">Weather data by Open-Meteo.com.</string>
@@ -2090,6 +2101,9 @@
     <string name="water_runoff_whole">Water takes longer to pool than the line runs, so there is no need to split its runs.</string>
     <string name="water_delete_title">Delete this line?</string>
     <string name="water_delete_body">This removes the line and the waterings recorded for it.</string>
+    <string name="water_settings">Watering settings</string>
+    <string name="water_settings_show">Show watering settings</string>
+    <string name="water_settings_hide">Hide watering settings</string>
     <string name="settings_location">Garden location</string>
     <string name="settings_location_not_set">Not set yet. Please set it to see your council\'s weed list and the plants recorded near your garden.</string>
     <string name="settings_location_state_only">%1$s. Please add your suburb to see your council\'s weed list and the plants recorded near your garden.</string>
@@ -2308,6 +2322,7 @@
     <string name="wildlife_by_month">Month by month</string>
     <string name="wildlife_notices">Animals to know about</string>
     <string name="wildlife_group_chip">%1$s: %2$d</string>
+    <string name="wildlife_filter_all">Show all</string>
     <string name="wildlife_new_badge">New to your yard</string>
     <string name="wildlife_recent">Recent sightings</string>
     <string name="wildlife_nearby">Recorded near you</string>
@@ -2832,6 +2847,10 @@
     <plurals name="today_water_minutes">
         <item quantity="one">Please water %1$s, for %2$d minute.</item>
         <item quantity="other">Please water %1$s, for %2$d minutes.</item>
+    </plurals>
+    <plurals name="today_jobs">
+        <item quantity="one">%d job due</item>
+        <item quantity="other">%d jobs due</item>
     </plurals>
     <plurals name="notify_water_title">
         <item quantity="one">%d watering is due today</item>

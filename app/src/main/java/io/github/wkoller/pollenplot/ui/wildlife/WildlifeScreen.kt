@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChipDefaults
 import io.github.wkoller.pollenplot.ui.components.ChoiceChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +97,7 @@ fun WildlifeScreen(
     val zone = clock.zone
     val today = remember(clock) { LocalDate.now(clock) }
     var year by rememberSaveable { mutableIntStateOf(today.year) }
+    var selectedGroupName by rememberSaveable { mutableStateOf<String?>(null) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var nearbyGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var showAllNearby by rememberSaveable { mutableStateOf(false) }
@@ -181,12 +183,22 @@ fun WildlifeScreen(
                         item(key = "years") {
                             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                                 years.forEach { y ->
-                                    ChoiceChip(selected = y == year, onClick = { year = y; showAll = false }, label = { Text(y.toString()) })
+                                    ChoiceChip(selected = y == year, onClick = { year = y; selectedGroupName = null; showAll = false }, label = { Text(y.toString()) })
                                 }
                             }
                         }
                     }
-                    item(key = "summary") { Summary(summary, isThisYear = year == today.year, firstYear = yearsSeen.lastOrNull(), current = today.month.takeIf { year == today.year }) }
+                    val selectedGroup = selectedGroupName?.let(LifeGroup::of)?.takeIf { it in summary.byGroup }
+                    item(key = "summary") {
+                        Summary(
+                            summary = summary,
+                            isThisYear = year == today.year,
+                            firstYear = yearsSeen.lastOrNull(),
+                            current = today.month.takeIf { year == today.year },
+                            selectedGroup = selectedGroup,
+                            onSelectGroup = { group -> selectedGroupName = if (selectedGroup == group) null else group.name },
+                        )
+                    }
                     if (notices.isNotEmpty()) {
                         item(key = "notices") { SectionHeading(stringResource(R.string.wildlife_notices)) }
                         items(notices, key = { "notice-" + it.species.key }) { notice ->
@@ -205,7 +217,8 @@ fun WildlifeScreen(
                             }
                         }
                     }
-                    summary.byGroup.forEach { (group, kinds) ->
+                    val visibleGroups = if (selectedGroup != null) summary.byGroup.filterKeys { it == selectedGroup } else summary.byGroup
+                    visibleGroups.forEach { (group, kinds) ->
                         item(key = "group-$group") { SectionHeading(pluralStringResource(R.plurals.wildlife_group_heading, kinds.size, stringResource(group.plural), kinds.size)) }
                         items(kinds, key = { "kind-" + it.key }) { seen -> SeenSpeciesRow(seen, onClick = { onOpenAnimal(seen.key) }) }
                     }
@@ -232,9 +245,16 @@ fun WildlifeScreen(
     }
 }
 
-/** How many kinds were seen in the year, how many are native or new, each group's number, and the months. */
+/** How many kinds were seen in the year, how many are native or new, each group's filter chip, and the months. */
 @Composable
-private fun Summary(summary: Biodiversity, isThisYear: Boolean, firstYear: Int?, current: Month?) {
+private fun Summary(
+    summary: Biodiversity,
+    isThisYear: Boolean,
+    firstYear: Int?,
+    current: Month?,
+    selectedGroup: LifeGroup? = null,
+    onSelectGroup: ((LifeGroup) -> Unit)? = null,
+) {
     val count = summary.species.size
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -257,9 +277,32 @@ private fun Summary(summary: Biodiversity, isThisYear: Boolean, firstYear: Int?,
                 if (summary.newCount > 0 && firstYear != null && summary.year > firstYear) {
                     Text(pluralStringResource(R.plurals.wildlife_new, summary.newCount, summary.newCount), style = MaterialTheme.typography.bodyLarge)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    val animalChipColors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                        labelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onTertiary,
+                    )
                     summary.byGroup.forEach { (group, kinds) ->
-                        Badge(group.icon, stringResource(R.string.wildlife_group_chip, stringResource(group.plural), kinds.size), BadgeTone.ANIMAL)
+                        val label = stringResource(R.string.wildlife_group_chip, stringResource(group.plural), kinds.size)
+                        if (onSelectGroup != null && summary.byGroup.size > 1) {
+                            val on = selectedGroup == group
+                            ChoiceChip(
+                                selected = on,
+                                onClick = { onSelectGroup(group) },
+                                label = { Text(label) },
+                                leadingIcon = { Icon(painterResource(if (on) R.drawable.ic_check else group.icon), contentDescription = null, modifier = Modifier.size(IconSize.small)) },
+                                colors = animalChipColors,
+                            )
+                        } else {
+                            Badge(group.icon, label, BadgeTone.ANIMAL)
+                        }
+                    }
+                    if (selectedGroup != null && onSelectGroup != null) {
+                        TextButton(onClick = { onSelectGroup(selectedGroup) }) { Text(stringResource(R.string.wildlife_filter_all)) }
                     }
                 }
                 Text(stringResource(R.string.wildlife_by_month), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
