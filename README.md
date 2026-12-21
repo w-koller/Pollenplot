@@ -2,19 +2,21 @@
 
 Ecosystem Management for Your Backyard.
 
-Pollenplot is an Android app that helps you understand your backyard as an ecosystem. It identifies the plants and
-animals in your garden from a photo, keeps a record of your zones, plants, wildlife, bees and watering, and shows you
-how they all fit together. Your photos are identified on your phone and never leave it. The app is written for Australian
-gardens, with Australian native plants, Southern Hemisphere seasons and each state's rules.
+Pollenplot is a free, open-source Android app that helps you understand your backyard as an ecosystem. It identifies the
+plants and animals in your garden on your phone from a photo, keeps a record of your zones, plants, wildlife, bees,
+compost and watering, and shows you how they all fit together. Your photos never leave your phone, and there is no
+account, no tracking and no advertising. The app is written for Australian gardens, with Australian native plants,
+Southern Hemisphere seasons and each state's rules.
 
 <p align="center">
-  <img src="docs/screenshots/plot.png" width="250" alt="The Plot, with four zones of the yard on a grid, cut-outs of the plants photographed in each, and a Today card asking for the citrus patch to be fed">
+  <img src="docs/screenshots/plot.png" width="250" alt="The Plot, with four zones of the yard on a grid, cut-outs of the plants photographed in each, and a collapsible Today card asking for the citrus patch to be fed">
   <img src="docs/screenshots/identify.png" width="250" alt="Identify, with a photo of a white flower with a red centre named as Native rosella, Hibiscus heterophyllus">
   <img src="docs/screenshots/rhythms.png" width="250" alt="Pollen Rhythms, listing the plants flowering now with a cut-out from each one's photo, above a chart of when each plant flowers through the year">
 </p>
 
 Pollenplot requires Android 12 or newer, and you can download it from the
-[Releases page](https://github.com/w-koller/Pollenplot/releases), each version with its SHA-256 checksum.
+[Releases page](https://github.com/w-koller/Pollenplot/releases), each version with its SHA-256 checksum. You can also
+watch the 30-second tour on the [Pollenplot website](https://w-koller.github.io/Pollenplot/).
 
 ## What it does
 
@@ -22,18 +24,20 @@ Pollenplot requires Android 12 or newer, and you can download it from the
 
 The Plot is a map of your yard, divided into zones such as a front native strip, a citrus patch or a hive corner. Each
 plant appears as a cut-out from your own photo, so you can see what is growing where and which zones are in flower.
-The Today card lists the jobs due in the garden, such as feeding the citrus or checking a hive, and the calendar shows
-the jobs ahead alongside the weather.
+The Today card lists the jobs due in the garden, such as feeding the citrus or checking a hive, and collapses out of the
+way when you want more room on the map. The Calendar shows the month ahead alongside the weather forecast, with each
+selected day's jobs listed directly beneath it. On tablets and unfolded screens, lists and detail pages sit side by side.
 
 ### Start from photos
 
 Claude or Gemini can look at photos of your garden, through your own account with them, and tell Pollenplot which
 zones, plants, water and bee hotels it sees. Pollenplot numbers the photos, writes the prompt and sends them with it,
 and you paste the answer back. A big garden can be sent ten photos at a time. Pollenplot checks each plant with its own
-models and shows you everything before anything is added, and its care and reminders still come from its own sources.
+models and puts the zones and plants upfront to review, with a docked bar at the bottom to confirm what is added. Care
+and reminders still come from Pollenplot's own sourced rules.
 
 <p align="center">
-  <img src="docs/screenshots/seed.png" width="250" alt="The review of three garden photos: a pink grevillea and a native rosella that Pollenplot's models agree with, and a Mexican bush sage where the models suggest a Plectranthus instead">
+  <img src="docs/screenshots/seed.png" width="250" alt="The review of three garden photos: a pink grevillea and a native rosella that Pollenplot's models agree with, a Mexican bush sage where the models suggest a Plectranthus instead, and a docked bar at the bottom to add the chosen records">
 </p>
 
 ### Identify plants and animals
@@ -46,14 +50,14 @@ your corrections, so a name you keep changing will give way to yours.
 ### Know what each plant needs
 
 <p align="center">
-  <img src="docs/screenshots/plant.png" width="250" alt="The Native rosella's page, with its cut-out, badges for local native and edible, and cards for problems, harvests and the days it was seen in flower">
+  <img src="docs/screenshots/plant.png" width="250" alt="The Native rosella's page, with its cut-out, badges for local native and edible, and its growing conditions for light, water, soil and compost">
   <img src="docs/screenshots/weeds.png" width="250" alt="The Weeds screen, with lantana in the garden marked as a restricted invasive plant in Queensland, and weeds recorded within 10 km">
 </p>
 
-Each plant has its own page with its sun, water, soil, feeding and compost needs, its value to wildlife and the
-companion plants that suit it. You can correct any of these if your garden is different. The page also keeps the
-plant's photos, the months it was seen in flower, its harvests and its pruning, and a potted plant will tell you when it
-is due a flush or a repot.
+Each plant has its own page with its growing conditions upfront — sun, water, soil, feeding and compost needs — followed
+by its value to wildlife, companion plants, photos, flowering months, harvests and pruning. You can correct any of these
+if your garden is different, record flowering, feeds, harvests, pruning or problems from a single button, and see when a
+potted plant is due a flush or a repot.
 
 You can also keep track of:
 
@@ -76,13 +80,13 @@ native plants to grow instead from the Grow Me Instead booklets.
 ### Get to know your wildlife
 
 <p align="center">
-  <img src="docs/screenshots/wildlife.png" width="250" alt="The Wildlife tab, with five species seen this year, a bronze orange bug among the garden pests, and a galah among the birds, each with a cut-out from its photo">
+  <img src="docs/screenshots/wildlife.png" width="250" alt="The Wildlife tab, with five species seen this year, filter buttons by group, a bronze orange bug among the garden pests, and a galah among the birds, each with a cut-out from its photo">
   <img src="docs/screenshots/bees.png" width="250" alt="The Bees tab on native bees, with two sugarbag hives in the Hive Corner and the sugarbag bee seen this year, shown on a lime flower">
 </p>
 
 The Wildlife tab shows every animal seen in your yard over the year, which of them are native and which were seen for
-the first time. If an animal is venomous, or your state asks you to report it, the app tells you what to do and links
-to the official page.
+the first time, with group filters on the summary card to jump straight to birds, insects, frogs or other animals. If an
+animal is venomous, or your state asks you to report it, the app tells you what to do and links to the official page.
 
 Each zone also shows its habitat for wildlife: its canopy, midstorey and understorey, its shelter on the ground and its
 water, along with how well your whole yard works as a wildlife corridor.
@@ -100,13 +104,13 @@ the months when there is little for each group, and plants that would fill those
 ### Water at the right time
 
 <p align="center">
-  <img src="docs/screenshots/water.png" width="250" alt="The Water tab, with today's reference evapotranspiration and rain, and when each zone is next due a watering">
-  <img src="docs/screenshots/ask.png" width="250" alt="Ask your garden, answering what feeds on the rosemary from the garden's sightings, and offering questions to ask next">
+  <img src="docs/screenshots/water.png" width="250" alt="The Water tab, with today's reference evapotranspiration and rain, the veg patch due 22 L of water today with its soil moisture bar full, and upcoming watering days">
+  <img src="docs/screenshots/ask.png" width="250" alt="Ask your garden, answering what brings the noisy miner to the rosemary from the garden's sightings, and offering questions to ask next">
 </p>
 
 The Water tab works out when each zone needs watering, and how much, from its plants, its soil and the weather
-forecast. It will warn you if a sprinkler waters faster than your soil can soak it up, and remind you to water your pots
-deeply before a very hot day.
+forecast, with a soil-moisture bar on each card showing how much root-zone water has been used. It will warn you if a
+sprinkler waters faster than your soil can soak it up, and remind you to water your pots deeply before a very hot day.
 
 ### Ask your garden
 
@@ -117,8 +121,9 @@ suggestions for what to ask next.
 ### Search, reports and backups
 
 You can search all of your records from any tab, including the notes from your hive inspections, sightings and
-harvests. Reports can be saved as PDF or Excel files, starting with a summary of your garden and the tasks that are
-due. A backup saves your whole garden, including its photos, to a single file that you can protect with a password.
+harvests, or browse directly by category (plants, wildlife, zones, hives, compost, weeds and guides). Reports can be
+saved as PDF or Excel files, starting with a summary of your garden and the tasks that are due. A backup saves your
+whole garden, including its photos, to a single file that you can protect with a password.
 
 ## Privacy
 

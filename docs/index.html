@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Pollenplot — Ecosystem Management for Your Backyard (Android)</title>
+  <meta name="description" content="Pollenplot is a free, open-source, offline Android app for Australian gardens. Identify plants and wildlife on your phone, track native bees, spot weeds and plan watering privately.">
+  <link rel="canonical" href="https://w-koller.github.io/Pollenplot/">
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pollenplot">
+  <meta property="og:title" content="Pollenplot — Ecosystem Management for Your Backyard">
+  <meta property="og:description" content="Free, open-source Android app for Australian gardens. On-device plant and wildlife ID, native stingless bees, pollen rhythms, weed alerts and smart watering.">
+  <meta property="og:url" content="https://w-koller.github.io/Pollenplot/">
+  <meta property="og:image" content="https://w-koller.github.io/Pollenplot/og-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Pollenplot Field Guide emblem and Android screenshots showing the backyard Plot map and Wildlife tab">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Pollenplot — Ecosystem Management for Your Backyard">
+  <meta name="twitter:description" content="Offline, open-source Android app for Australian backyards: on-device plant & wildlife ID, native bees, weeds and watering.">
+  <meta name="twitter:image" content="https://w-koller.github.io/Pollenplot/og-preview.png">
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%233D692D'/%3E%3Ccircle cx='32' cy='28' r='13' fill='%23FFF4CC'/%3E%3Ccircle cx='32' cy='28' r='5' fill='%233D692D'/%3E%3Cellipse cx='25' cy='46' rx='7' ry='3.5' transform='rotate(-25 25 46)' fill='%23C0F0AA'/%3E%3Cellipse cx='39' cy='46' rx='7' ry='3.5' transform='rotate(25 39 46)' fill='%23C0F0AA'/%3E%3C/svg%3E">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Pollenplot",
+    "alternateName": "Pollenplot — Ecosystem Management for Your Backyard",
+    "description": "Free, open-source Android app for Australian gardens that identifies plants and wildlife on your phone and keeps zones, bees, weeds, pollen rhythms, compost and watering together.",
+    "applicationCategory": "LifestyleApplication",
+    "operatingSystem": "Android 12+",
+    "url": "https://w-koller.github.io/Pollenplot/",
+    "downloadUrl": "https://github.com/w-koller/Pollenplot/releases",
+    "softwareVersion": "1.0.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "AUD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Will Koller",
+      "url": "https://github.com/w-koller"
+    },
+    "codeRepository": "https://github.com/w-koller/Pollenplot",
+    "screenshot": [
+      "https://w-koller.github.io/Pollenplot/screenshots/plot.png",
+      "https://w-koller.github.io/Pollenplot/screenshots/identify.png",
+      "https://w-koller.github.io/Pollenplot/screenshots/rhythms.png",
+      "https://w-koller.github.io/Pollenplot/screenshots/wildlife.png",
+      "https://w-koller.github.io/Pollenplot/screenshots/bees.png",
+      "https://w-koller.github.io/Pollenplot/screenshots/water.png"
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      /* Pollenplot Field Guide tokens (light & dark from Colors.kt) */
+      --bg-light: #FEF9F0;
+      --bg-dark: #161410;
+      --surface-light: #F2EDE4;
+      --surface-dark: #221F1A;
+      --surface-hi-light: #EDE8DE;
+      --surface-hi-dark: #2D2923;
+      --ink-light: #1E1B15;
+      --ink-dark: #EAE4D8;
+      --muted-light: #4B4739;
+      --muted-dark: #C2BCAC;
+      --outline-light: #CCC6B6;
+      --outline-dark: #454136;
+
+      --leaf-light: #3D692D;
+      --leaf-dark: #A4D38F;
+      --on-leaf-light: #FFFFFF;
+      --on-leaf-dark: #0D3900;
+      --leaf-soft-light: #C0F0AA;
+      --leaf-soft-dark: #245016;
+      --on-leaf-soft-light: #0F2000;
+      --on-leaf-soft-dark: #C0F0AA;
+
+      --wattle-soft-light: #FFDF96;
+      --wattle-soft-dark: #574500;
+      --on-wattle-soft-light: #231B00;
+      --on-wattle-soft-dark: #FFDF96;
+
+      --rust-soft-light: #FFDBCF;
+      --rust-soft-dark: #692E19;
+      --on-rust-soft-light: #331200;
+      --on-rust-soft-dark: #FFDBCF;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-hi: var(--surface-hi-light);
+      --ink: var(--ink-light);
+      --muted: var(--muted-light);
+      --outline: var(--outline-light);
+      --leaf: var(--leaf-light);
+      --on-leaf: var(--on-leaf-light);
+      --leaf-soft: var(--leaf-soft-light);
+      --on-leaf-soft: var(--on-leaf-soft-light);
+      --wattle-soft: var(--wattle-soft-light);
+      --on-wattle-soft: var(--on-wattle-soft-light);
+      --rust-soft: var(--rust-soft-light);
+      --on-rust-soft: var(--on-rust-soft-light);
+
+      color-scheme: light dark;
+      accent-color: var(--leaf);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-hi: var(--surface-hi-dark);
+        --ink: var(--ink-dark);
+        --muted: var(--muted-dark);
+        --outline: var(--outline-dark);
+        --leaf: var(--leaf-dark);
+        --on-leaf: var(--on-leaf-dark);
+        --leaf-soft: var(--leaf-soft-dark);
+        --on-leaf-soft: var(--on-leaf-soft-dark);
+        --wattle-soft: var(--wattle-soft-dark);
+        --on-wattle-soft: var(--on-wattle-soft-dark);
+        --rust-soft: var(--rust-soft-dark);
+        --on-rust-soft: var(--on-rust-soft-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-hi: light-dark(var(--surface-hi-light), var(--surface-hi-dark));
+        --ink: light-dark(var(--ink-light), var(--ink-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --outline: light-dark(var(--outline-light), var(--outline-dark));
+        --leaf: light-dark(var(--leaf-light), var(--leaf-dark));
+        --on-leaf: light-dark(var(--on-leaf-light), var(--on-leaf-dark));
+        --leaf-soft: light-dark(var(--leaf-soft-light), var(--leaf-soft-dark));
+        --on-leaf-soft: light-dark(var(--on-leaf-soft-light), var(--on-leaf-soft-dark));
+        --wattle-soft: light-dark(var(--wattle-soft-light), var(--wattle-soft-dark));
+        --on-wattle-soft: light-dark(var(--on-wattle-soft-light), var(--on-wattle-soft-dark));
+        --rust-soft: light-dark(var(--rust-soft-light), var(--rust-soft-dark));
+        --on-rust-soft: light-dark(var(--on-rust-soft-light), var(--on-rust-soft-dark));
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3 {
+      font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+      margin: 0;
+    }
+
+    a {
+      color: var(--leaf);
+      text-underline-offset: 3px;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    header.site-header {
+      padding: 1.25rem 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--outline) 45%, transparent);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: "Fraunces", "Iowan Old Style", Georgia, serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      font-size: 0.95rem;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .hero {
+      padding: 3.5rem 0 2.5rem;
+      text-align: center;
+      background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--outline) 22%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--outline) 22%, transparent) 1px, transparent 1px);
+      background-size: 48px 48px;
+      border-bottom: 1px solid color-mix(in srgb, var(--outline) 45%, transparent);
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      margin-bottom: 0.5rem;
+    }
+
+    .tagline {
+      font-family: "Fraunces", "Iowan Old Style", Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.15rem, 2.5vw, 1.5rem);
+      color: var(--leaf);
+      margin: 0 0 1.25rem;
+    }
+
+    .lead {
+      max-width: 680px;
+      margin: 0 auto 1.75rem;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+
+    .pills {
+      display: flex;
+      justify-content: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      margin-bottom: 2rem;
+    }
+
+    .pill {
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.87rem;
+      font-weight: 600;
+    }
+
+    .pill-leaf { background: var(--leaf-soft); color: var(--on-leaf-soft); }
+    .pill-wattle { background: var(--wattle-soft); color: var(--on-wattle-soft); }
+    .pill-rust { background: var(--rust-soft); color: var(--on-rust-soft); }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.75rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.8rem 1.5rem;
+      border-radius: 999px;
+      font-weight: 600;
+      text-decoration: none;
+      font-size: 1rem;
+      border: 1.5px solid transparent;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+
+    .btn-primary {
+      background: var(--leaf);
+      color: var(--on-leaf);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--outline);
+    }
+
+    .hero-phones {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .phone-card {
+      margin: 0;
+    }
+
+    .phone-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 22px;
+      border: 4px solid #1B1F19;
+      box-shadow: 0 14px 32px rgba(20, 18, 12, 0.16);
+      background: var(--surface);
+    }
+
+    .phone-card figcaption {
+      margin-top: 0.6rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    section {
+      padding: 3.25rem 0;
+    }
+
+    section.alt {
+      background: var(--surface);
+      border-top: 1px solid color-mix(in srgb, var(--outline) 40%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--outline) 40%, transparent);
+    }
+
+    .section-title {
+      font-size: clamp(1.65rem, 3.5vw, 2.3rem);
+      margin-bottom: 0.65rem;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 0 2rem;
+    }
+
+    .video-frame {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--outline);
+      background: #1B1F19;
+      box-shadow: 0 16px 40px rgba(20, 18, 12, 0.15);
+    }
+
+    .video-frame video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--outline) 55%, transparent);
+      border-radius: 20px;
+      padding: 1.4rem;
+    }
+
+    section.alt .card {
+      background: var(--bg);
+    }
+
+    .card h3 {
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .privacy-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      list-style: none;
+      padding: 0;
+      margin: 1.25rem 0 0;
+    }
+
+    .privacy-list li {
+      background: var(--bg);
+      border: 1px solid color-mix(in srgb, var(--outline) 55%, transparent);
+      border-radius: 16px;
+      padding: 1rem 1.15rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .privacy-list strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    footer {
+      padding: 2.25rem 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 680px) {
+      .hero-phones {
+        grid-template-columns: 1fr;
+        max-width: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="./">
+        <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="18" fill="#3D692D"/>
+          <circle cx="32" cy="28" r="13" fill="#FFF4CC"/>
+          <circle cx="32" cy="28" r="5" fill="#3D692D"/>
+          <ellipse cx="25" cy="46" rx="7" ry="3.5" transform="rotate(-25 25 46)" fill="#C0F0AA"/>
+          <ellipse cx="39" cy="46" rx="7" ry="3.5" transform="rotate(25 39 46)" fill="#C0F0AA"/>
+        </svg>
+        Pollenplot
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#tour">Tour</a>
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/w-koller/Pollenplot">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <h1>Pollenplot</h1>
+        <p class="tagline">Ecosystem Management for Your Backyard.</p>
+        <p class="lead">
+          Pollenplot is a free, open-source Android app for Australian gardens. It identifies plants and animals on your
+          phone from a photo, maps your yard's zones, and keeps your wildlife, native bees, weeds, compost and watering
+          together in one place.
+        </p>
+
+        <div class="pills">
+          <span class="pill pill-leaf">On-device AI · Photos stay private</span>
+          <span class="pill pill-wattle">Built for Australian gardens</span>
+          <span class="pill pill-rust">Free &amp; GPLv3 · Android 12+</span>
+        </div>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/w-koller/Pollenplot/releases">Download APK on GitHub</a>
+          <a class="btn btn-secondary" href="https://github.com/w-koller/Pollenplot">View source code</a>
+        </div>
+
+        <div class="hero-phones">
+          <figure class="phone-card">
+            <img src="screenshots/plot.png" width="540" height="1171" fetchpriority="high"
+                 alt="The Plot, with four zones of the yard on a grid, cut-outs of the plants photographed in each, and a collapsible Today card asking for the citrus patch to be fed">
+            <figcaption>The Plot &amp; Today card</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/identify.png" width="540" height="1171"
+                 alt="Identify, with a photo of a white flower with a red centre named as Native rosella, Hibiscus heterophyllus">
+            <figcaption>On-device identification</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/rhythms.png" width="540" height="1171"
+                 alt="Pollen Rhythms, listing the plants flowering now with a cut-out from each one's photo, above a chart of when each plant flowers through the year">
+            <figcaption>Pollen Rhythms</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="tour">
+      <div class="wrap">
+        <h2 class="section-title">30-second tour</h2>
+        <p class="section-sub">
+          See how the Plot, on-device identification, plant care, wildlife sightings, native bees, smart watering and
+          Gemma 4 fit together.
+        </p>
+        <div class="video-frame">
+          <video controls loading="lazy" width="1280" height="720" poster="promo/poster.png" preload="metadata">
+            <source src="promo/pollenplot-promo.mp4" type="video/mp4">
+            Your browser cannot play MP4 video inline. You can
+            <a href="promo/pollenplot-promo.mp4">download the Pollenplot promo video</a> instead.
+          </video>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="alt">
+      <div class="wrap">
+        <h2 class="section-title">What Pollenplot does</h2>
+        <p class="section-sub">
+          Written for Southern Hemisphere seasons, Australian native plants and each state's biosecurity and weed rules.
+        </p>
+
+        <div class="feature-grid">
+          <article class="card">
+            <h3>See your whole yard at a glance</h3>
+            <p>Map your garden into zones with cut-outs from your own photos, tuck the collapsible Today card away for more room, and check upcoming jobs inline on the Calendar alongside the weather forecast.</p>
+          </article>
+          <article class="card">
+            <h3>Identify on your phone</h3>
+            <p>Take a photo of a plant, bird, frog or insect — Pollenplot identifies it locally on your phone, learns from your corrections, and offers an optional SHA-256 verified BioCAP accuracy pack.</p>
+          </article>
+          <article class="card">
+            <h3>Start from existing photos</h3>
+            <p>Send batches of garden photos to Claude or Gemini through your own account, paste the reply back, and review every suggested zone and plant checked against Pollenplot's own models before anything is saved.</p>
+          </article>
+          <article class="card">
+            <h3>Plant care &amp; weed checks</h3>
+            <p>Growing conditions sit upfront on every plant page — light, water, soil, feeding and compost — with phosphorus warnings for native Proteaceae, state weed checks and Grow Me Instead native alternatives.</p>
+          </article>
+          <article class="card">
+            <h3>Wildlife, bees &amp; pollen rhythms</h3>
+            <p>Filter sightings by birds, insects, frogs and more; track European honey bee biosecurity checks, native sugarbag hives and bee hotels; and spot seasonal nectar and pollen gaps across the year.</p>
+          </article>
+          <article class="card">
+            <h3>Watering &amp; Ask your garden</h3>
+            <p>Evapotranspiration-based watering plans with per-zone soil-moisture gauges and hot-day pot alerts, plus optional on-device Gemma 4 Q&amp;A grounded directly in your own garden records.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="wrap">
+        <h2 class="section-title">More screens</h2>
+        <p class="section-sub">Every screenshot is captured directly from Pollenplot running with real garden photos.</p>
+        <div class="gallery">
+          <figure class="phone-card">
+            <img src="screenshots/plant.png" width="540" height="1171" loading="lazy"
+                 alt="The Native rosella's page, with its cut-out, badges for local native and edible, and its growing conditions for light, water, soil and compost">
+            <figcaption>Plant growing conditions</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/weeds.png" width="540" height="1171" loading="lazy"
+                 alt="The Weeds screen, with lantana in the garden marked as a restricted invasive plant in Queensland, and weeds recorded within 10 km">
+            <figcaption>State &amp; nearby weed checks</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/wildlife.png" width="540" height="1171" loading="lazy"
+                 alt="The Wildlife tab, with five species seen this year, filter buttons by group, a bronze orange bug among the garden pests, and a galah among the birds">
+            <figcaption>Wildlife sightings &amp; filters</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/bees.png" width="540" height="1171" loading="lazy"
+                 alt="The Bees tab on native bees, with two sugarbag hives in the Hive Corner and the sugarbag bee seen this year, shown on a lime flower">
+            <figcaption>Native bees &amp; hives</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/water.png" width="540" height="1171" loading="lazy"
+                 alt="The Water tab, with today's reference evapotranspiration and rain, the veg patch due 22 L of water today with its soil moisture bar full">
+            <figcaption>Soil-moisture watering plans</figcaption>
+          </figure>
+          <figure class="phone-card">
+            <img src="screenshots/ask.png" width="540" height="1171" loading="lazy"
+                 alt="Ask your garden, answering what brings the noisy miner to the rosemary from the garden's sightings, and offering questions to ask next">
+            <figcaption>Ask your garden (Gemma 4)</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="alt">
+      <div class="wrap">
+        <h2 class="section-title">Private by design</h2>
+        <p class="section-sub">
+          No account, no analytics, no advertising and no cloud lock-in. Export PDF or Excel reports and password-protected
+          full backups whenever you like.
+        </p>
+        <ul class="privacy-list">
+          <li><strong>Photos stay on your phone</strong>On-device models identify plants and animals locally. Nothing is uploaded unless you explicitly share numbered, location-stripped copies via Add from photos.</li>
+          <li><strong>Rounded location</strong>When fetching Open-Meteo weather forecasts or nearby Atlas of Living Australia records, your garden's coordinates are rounded to about 1 km.</li>
+          <li><strong>Verifiable releases</strong>Signed APKs and optional model packs (BioCAP, bge-small-en-v1.5, Gemma 4 E2B) are published with SHA-256 checksums on <a href="https://github.com/w-koller/Pollenplot/releases">GitHub Releases</a>.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>
+        Pollenplot is free software released under the GNU General Public License v3.0 ·
+        <a href="https://github.com/w-koller/Pollenplot">Source on GitHub</a> ·
+        <a href="https://github.com/w-koller/Pollenplot/releases">Releases</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
