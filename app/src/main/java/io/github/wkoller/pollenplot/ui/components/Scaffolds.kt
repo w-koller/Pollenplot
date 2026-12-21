@@ -71,6 +71,8 @@ fun TabScaffold(
     compact: Boolean = false,
     search: Boolean = true,
     more: List<MoreItem> = emptyList(),
+    /** Labels from [LocalAppMenu] to omit because this tab already puts them on its top bar. */
+    omitAppMenu: Set<String> = emptySet(),
     floatingActionButton: (@Composable () -> Unit)? = null,
     floatingActionButtonPosition: FabPosition = FabPosition.End,
     content: @Composable (PaddingValues) -> Unit,
@@ -88,7 +90,7 @@ fun TabScaffold(
                 Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_title))
             }
         }
-        val appMenu = LocalAppMenu.current
+        val appMenu = LocalAppMenu.current.filterNot { it.label in omitAppMenu }
         val menu = more + appMenu
         if (menu.isNotEmpty()) {
             Box {
@@ -153,6 +155,7 @@ fun DetailScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: (@Composable () -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {},
     titleShown: (() -> Boolean)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -173,6 +176,7 @@ fun DetailScaffold(
         },
         snackbarHost = { NoticeHost() },
         floatingActionButton = floatingActionButton ?: {},
+        bottomBar = bottomBar,
     ) { padding -> FabRoom(floatingActionButton != null) { content(padding) } }
 }
 

@@ -158,6 +158,12 @@ const val FOCUS_WATER = "water"
 /** The first-launch setup; [again] when it was opened from Settings, so finishing goes back there. */
 @Serializable data class SetupRoute(val again: Boolean = false)
 
+/** "Add from photos" with Claude or Gemini; from the setup, it returns whether anything was added. */
+@Serializable data class SeedRoute(val setup: Boolean = false)
+
+/** The setup's saved state key that says whether "Add from photos" added anything. */
+const val SEEDED = "seeded"
+
 /** The weeds in the garden and near it. */
 @Serializable data object WeedsRoute
 

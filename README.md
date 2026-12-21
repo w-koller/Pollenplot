@@ -25,6 +25,17 @@ plant appears as a cut-out from your own photo, so you can see what is growing w
 The Today card lists the jobs due in the garden, such as feeding the citrus or checking a hive, and the calendar shows
 the jobs ahead alongside the weather.
 
+### Start from photos
+
+Claude or Gemini can look at photos of your garden, through your own account with them, and tell Pollenplot which
+zones, plants, water and bee hotels it sees. Pollenplot numbers the photos, writes the prompt and sends them with it,
+and you paste the answer back. A big garden can be sent ten photos at a time. Pollenplot checks each plant with its own
+models and shows you everything before anything is added, and its care and reminders still come from its own sources.
+
+<p align="center">
+  <img src="docs/screenshots/seed.png" width="250" alt="The review of three garden photos: a pink grevillea and a native rosella that Pollenplot's models agree with, and a Mexican bush sage where the models suggest a Plectranthus instead">
+</p>
+
 ### Identify plants and animals
 
 Take a photo of a plant or an animal, or choose one from your gallery, and Pollenplot will suggest what it is and how
@@ -111,7 +122,9 @@ due. A backup saves your whole garden, including its photos, to a single file th
 
 ## Privacy
 
-Photos are identified on the phone and never leave it, except in a backup file you save yourself. The app has no
+Photos are identified on the phone and never leave it, except in a backup file you save yourself, or when you send
+them to Claude or Gemini from Add from photos. Those are numbered copies without their location, sent through your
+phone's share sheet to the app you choose. The app has no
 account, no analytics and no advertising. It goes online only for:
 
 - the weather forecast, from Open-Meteo;
@@ -152,6 +165,7 @@ file is checked against its published SHA-256 checksum:
 - Phone makers' battery savers can delay background scans and the morning reminders. Settings explains how to check
   this on your phone.
 - Identification can be wrong. Please never eat a plant or handle an animal because the app named it.
+- Claude and Gemini can be wrong about a photo too, so Add from photos adds nothing until you have reviewed it.
 
 ## Building
 

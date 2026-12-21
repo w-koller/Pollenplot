@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- A garden can now be started from photos with Claude or Gemini, through your own account with them.
+  - Pollenplot numbers up to ten photos at a time and sends them with a prompt it writes. The copies sent carry no
+    location, and Pollenplot itself sends nothing anywhere.
+  - You copy the answer back, or share it with Pollenplot from the assistant's app. A big garden can be sent in
+    rounds, and each round adds to what the earlier ones found.
+  - Pollenplot checks each plant the assistant names against its own models, and looks where the assistant pointed
+    when its models had found nothing there. Each plant shows whether the models agree.
+  - Nothing is added until you have reviewed it. You can rename a plant, change its count or zone, add what the
+    models found that the answer missed, and undo the whole import.
+  - Care, feeds, pruning and watering then come from Pollenplot's own sourced rules, never from the assistant. A
+    summary lists the jobs ahead and what photos cannot show, such as a watering line's flow.
+  - It is offered in setup, as "Set up from photos", and in Settings › Add from photos.
+
 ## 1.0.0
 
 Pollenplot 1.0.0 is the first full release. It keeps a record of your garden's zones, plants, wildlife, bees, bee

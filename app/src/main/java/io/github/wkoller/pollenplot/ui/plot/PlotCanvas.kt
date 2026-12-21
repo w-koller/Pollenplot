@@ -201,15 +201,16 @@ fun PlotCanvas(
 
         fun fit() {
             val bounds = PlotLayout.bounds(zones.map { it.zone.rect } + structures.map { it.rect }) ?: return
-            // Room is left for what floats over the canvas: the zoom buttons, at the top while editing, and the add
-            // button or the editing toolbar along the bottom.
-            val side = FIT_MARGIN_DP * density
+            // Room is left for what floats over the canvas: the north arrow and layers button on the top-right, the
+            // zoom buttons, and the add button or the editing toolbar along the bottom.
+            val start = FIT_MARGIN_DP * density
+            val end = (if (editing) FIT_MARGIN_DP else FIT_END_CONTROLS_DP) * density
             val top = (if (editing) FIT_CONTROLS_DP else FIT_MARGIN_DP) * density
             val bottom = FIT_CONTROLS_DP * density
-            val width = (viewWidth - 2 * side).coerceAtLeast(side)
-            val height = (viewHeight - top - bottom).coerceAtLeast(side)
+            val width = (viewWidth - start - end).coerceAtLeast(start)
+            val height = (viewHeight - top - bottom).coerceAtLeast(start)
             scale = min(width / bounds.widthCm, height / bounds.heightCm).coerceIn(minScale, maxScale)
-            offsetX = side + (width - bounds.widthCm * scale) / 2 - bounds.xCm * scale
+            offsetX = start + (width - bounds.widthCm * scale) / 2 - bounds.xCm * scale
             offsetY = top + (height - bounds.heightCm * scale) / 2 - bounds.yCm * scale
         }
 
@@ -638,7 +639,7 @@ private fun ZoneTile(
                 selected -> BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
                 // A flowering layer says the same in its own way, so the edge would only repeat it.
                 view.inFlower > 0 && layer != PlotLayer.BLOOM_NOW && layer != PlotLayer.BLOOM_LATER -> BorderStroke(2.dp, PollenTheme.colors.bloom.colour)
-                else -> null
+                else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -712,26 +713,38 @@ private fun TileContent(view: ZoneView, kinds: Int, hives: Int, hotels: Int, due
     // even that cannot hold it; the zone kind's icon gives up its room first.
     val large = largeText()
     Column(Modifier.fillMaxSize().padding(Spacing.s), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val inlineCounts = widthDp >= 150
+        val hasCounts = hives > 0 || hotels > 0 || due > 0
+        val flowers = bloomLine ?: view.inFlower.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.zone_tile_in_flower, it, it) }
+        val showFlowers = heightDp >= 64 && flowers != null
+        val separateCountsRow = !inlineCounts && !showFlowers && widthDp >= 96 && heightDp >= 64 && hasCounts
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (widthDp >= 72 && !large) Icon(painterResource(view.zone.kind.icon), contentDescription = null, modifier = Modifier.size(16.dp))
             ZoneName(view.zone.name, large, Modifier.weight(1f, fill = false))
-            // Hives and hotels stay in sight on a small tile, beside the name; the tile's description counts them.
-            if (widthDp >= 96 && hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
-            if (widthDp >= 96 && hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
-            // Jobs due today in the zone, which the Today card lists.
-            if (widthDp >= 96 && due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
+            // On wide tiles counts sit beside the name; on narrow tiles they share the flower row or sit below it.
+            if (inlineCounts && hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
+            if (inlineCounts && hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
+            if (inlineCounts && due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
             if (widthDp >= 56 && sun != null) Icon(painterResource(sun.icon), contentDescription = null, modifier = Modifier.size(16.dp))
         }
-        val flowers = bloomLine ?: view.inFlower.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.zone_tile_in_flower, it, it) }
-        if (heightDp >= 64 && flowers != null) {
+        if (showFlowers) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(painterResource(R.drawable.ic_local_florist), contentDescription = null, tint = PollenTheme.colors.bloom.colour, modifier = Modifier.size(14.dp))
-                Text(flowers, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(flowers, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (!inlineCounts && widthDp >= 96 && hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
+                if (!inlineCounts && widthDp >= 96 && hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
+                if (!inlineCounts && widthDp >= 96 && due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
+            }
+        } else if (separateCountsRow) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                if (hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
+                if (hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
+                if (due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
             }
         }
-        // The next watering takes a line, so what comes after it needs that much more room.
+        // The next watering (or a separate counts row) takes a line, so what comes after it needs that much more room.
         val watering = next?.takeIf { heightDp >= 56 }
-        val room = if (watering != null) heightDp - WATERING_ROW_DP else heightDp
+        val room = heightDp - (if (watering != null) WATERING_ROW_DP else 0f) - (if (separateCountsRow) WATERING_ROW_DP else 0f)
         if (watering != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(painterResource(watering.first.icon()), contentDescription = null, modifier = Modifier.size(14.dp))
@@ -803,6 +816,7 @@ private fun BeeHomeCount(icon: Int, count: Int) {
 
 /** The space kept around the zones when the whole plot is shown, and the room left for the buttons over the canvas. */
 private const val FIT_MARGIN_DP = 24f
+private const val FIT_END_CONTROLS_DP = 72f
 private const val FIT_CONTROLS_DP = 88f
 
 /** Half-metre grid lines are drawn once they are this many pixels apart. */

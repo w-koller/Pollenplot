@@ -73,6 +73,9 @@ interface PhotoDao {
     @Query("SELECT * FROM photos WHERE id IN (:ids)")
     suspend fun getAll(ids: List<String>): List<PhotoEntity>
 
+    @Query("UPDATE photos SET origin = :origin WHERE id IN (:ids)")
+    suspend fun setOrigin(ids: List<String>, origin: String)
+
     /** The photo already kept with this picture, if there is one. */
     @Query("SELECT * FROM photos WHERE contentHash = :hash LIMIT 1")
     suspend fun withHash(hash: String): PhotoEntity?
@@ -113,14 +116,17 @@ interface DetectionDao {
     @Query("SELECT * FROM detections WHERE photoId IN (:photoIds) ORDER BY leftBp, topBp")
     fun observeForPhotos(photoIds: List<String>): Flow<List<DetectionEntity>>
 
-    /** Photos with plants waiting for review, the most recently taken first. */
+    /**
+     * Photos with plants waiting for review, the most recently taken first. Photos shared with an assistant are
+     * reviewed with its answer, so they wait here only once that is done.
+     */
     @Query(
         "SELECT d.photoId FROM detections d JOIN photos p ON p.id = d.photoId WHERE d.status = 'NEEDS_REVIEW' " +
-            "AND p.origin != 'FIELD' GROUP BY d.photoId ORDER BY MAX(p.takenAt) DESC",
+            "AND p.origin NOT IN ('FIELD', 'ASSISTANT') GROUP BY d.photoId ORDER BY MAX(p.takenAt) DESC",
     )
     fun observePendingPhotoIds(): Flow<List<String>>
 
-    @Query("SELECT COUNT(*) FROM detections d JOIN photos p ON p.id = d.photoId WHERE d.status = 'NEEDS_REVIEW' AND p.origin != 'FIELD'")
+    @Query("SELECT COUNT(*) FROM detections d JOIN photos p ON p.id = d.photoId WHERE d.status = 'NEEDS_REVIEW' AND p.origin NOT IN ('FIELD', 'ASSISTANT')")
     fun observePendingCount(): Flow<Int>
 
     /** Plants waiting for review that [source] has not suggested names for. Finds away from home are left out. */

@@ -79,6 +79,7 @@ fun SettingsScreen(
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
     onSetUpAgain: () -> Unit = {},
+    onOpenSeed: () -> Unit = {},
     onOpenBees: () -> Unit = {},
     onOpenWater: () -> Unit = {},
     notifications: Notifications? = null,
@@ -252,6 +253,9 @@ fun SettingsScreen(
             item { SectionHeading(stringResource(R.string.settings_app)) }
             item {
                 SegmentedGroup {
+                    row { segment ->
+                        LinkRow(segment, R.drawable.ic_add_photo_alternate, stringResource(R.string.settings_seed), stringResource(R.string.settings_seed_body), onOpenSeed)
+                    }
                     row { segment ->
                         LinkRow(segment, R.drawable.ic_restart_alt, stringResource(R.string.settings_setup_again), stringResource(R.string.settings_setup_again_body), onSetUpAgain)
                     }

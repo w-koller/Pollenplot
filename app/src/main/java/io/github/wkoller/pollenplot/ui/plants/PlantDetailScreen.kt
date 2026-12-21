@@ -9,7 +9,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import io.github.wkoller.pollenplot.ui.components.FactGroup
 import io.github.wkoller.pollenplot.ui.components.HeroPictureSize
+import io.github.wkoller.pollenplot.ui.components.LocalFabClearance
+import io.github.wkoller.pollenplot.ui.components.MenuAction
 import io.github.wkoller.pollenplot.ui.components.RecordHero
+import io.github.wkoller.pollenplot.ui.components.RecordMenu
 import io.github.wkoller.pollenplot.ui.components.heroGone
 import io.github.wkoller.pollenplot.ui.theme.IconSize
 import io.github.wkoller.pollenplot.ui.theme.PollenTheme
@@ -35,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -157,6 +161,9 @@ fun PlantDetailScreen(
     onRecordHarvest: () -> Unit = {},
     onOpenHarvest: (String) -> Unit = {},
     onRecordPruning: () -> Unit = {},
+    /** Opens a zone from the hero, or another plant from the companions list. */
+    onOpenZone: ((String) -> Unit)? = null,
+    onOpenPlant: ((String) -> Unit)? = null,
 ) {
     val found by remember(plantId) { views.plant(plantId).map { Found(it) } }.collectAsStateWithLifecycle(initialValue = null)
     val view = found?.value
@@ -197,6 +204,45 @@ fun PlantDetailScreen(
         return
     }
 
+    val recordFlowering: (LocalDate) -> Unit = { day ->
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        scope.launch {
+            val made = garden.recordFlowering(plantId, day)
+            val date = UiFormat.longDate(day)
+            if (made == null) {
+                notices?.show(resources.getString(R.string.flowering_already, date))
+            } else {
+                notices?.show(resources.getString(R.string.flowering_recorded, date)) { garden.removeFlowering(made.id) }
+            }
+        }
+    }
+    val recordedToday = flowered.any { it.day == today }
+    val recordActions = if (loaded != null && loaded.isGrowing) {
+        buildList {
+            if (!recordedToday) {
+                add(MenuAction(resources.getString(R.string.flowering_today), R.drawable.ic_local_florist) { recordFlowering(today) })
+            }
+            if (harvest?.offered == true) {
+                add(MenuAction(resources.getString(R.string.harvest_record), R.drawable.ic_restaurant, onRecordHarvest))
+            }
+            if (problems != null) {
+                add(MenuAction(resources.getString(R.string.problem_log), R.drawable.ic_bug_report, onLogProblem))
+            }
+            if (crops != null && (prune?.schedule != null || prune?.months != null || prune?.lastPruned != null)) {
+                add(MenuAction(resources.getString(R.string.prune_record), R.drawable.ic_content_cut, onRecordPruning))
+            }
+            if (pots != null) {
+                if (pot?.potted == true) {
+                    add(MenuAction(resources.getString(R.string.pot_record), R.drawable.ic_potted_plant, onRecordCare))
+                } else {
+                    add(MenuAction(resources.getString(R.string.pot_add), R.drawable.ic_potted_plant, onEditPot))
+                }
+            }
+        }
+    } else {
+        emptyList()
+    }
+
     DetailScaffold(
         title = loaded?.title.orEmpty(),
         onBack = onBack,
@@ -206,6 +252,7 @@ fun PlantDetailScreen(
             IconButton(onClick = { editing = true }) { Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.plant_edit)) }
             IconButton(onClick = { confirmRemove = true }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.plant_remove)) }
         },
+        floatingActionButton = if (recordActions.isEmpty()) null else { { RecordMenu(recordActions) } },
     ) { padding ->
         if (loaded == null) {
             if (found != null) MissingRecord(padding)
@@ -214,14 +261,22 @@ fun PlantDetailScreen(
         val resolved = loaded.care
         // In flower now by its months or by a day seen lately, as the Plot judges it, so the picture is a flower.
         val inFlower = loaded.isGrowing && FloweringSeen.inFlowerNow(resolved?.care?.flowering?.fromSouthern(locality.hemisphere), flowered.map { it.day }, today)
+        val growing = loaded.isGrowing
+        val currentPrune = prune
+        val pruneUrgent = currentPrune != null && (currentPrune.due || currentPrune.lastPruned != null)
         LazyColumn(
             Modifier.fillMaxSize(),
             state = list,
-            contentPadding = PaddingValues(start = Spacing.l + readableSides(), end = Spacing.l + readableSides(), top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + Spacing.xl),
+            contentPadding = PaddingValues(
+                start = Spacing.l + readableSides(),
+                end = Spacing.l + readableSides(),
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + maxOf(Spacing.xl, LocalFabClearance.current),
+            ),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
-            item { Header(loaded, inFlower) }
-            if (!loaded.isGrowing) {
+            item { Header(loaded, inFlower, onOpenZone) }
+            if (!growing) {
                 item {
                     GraveyardBanner(loaded) {
                         val before = loaded.plant
@@ -232,17 +287,6 @@ fun PlantDetailScreen(
                     }
                 }
             }
-            pot?.let { state ->
-                if (state.potted) {
-                    item { PotCard(state, today, onEdit = onEditPot, onRecord = onRecordCare) }
-                }
-                if (state.events.isNotEmpty()) item { PlantEventsCard(state.events, onRemoveEvent) }
-            }
-            // A plant that died or was removed keeps what was recorded of it, but is not asked for more or given advice.
-            val growing = loaded.isGrowing
-            if (problems != null && (growing || plantProblems.isNotEmpty())) item { ProblemsCard(plantProblems, onOpenProblem, onLogProblem) }
-            harvest?.takeIf { it.offered && (growing || it.harvests.isNotEmpty()) }?.let { state -> item { HarvestCard(state, onRecordHarvest, onOpenHarvest) } }
-            prune?.takeIf { (growing && (it.schedule != null || it.months != null)) || it.lastPruned != null }?.let { state -> item { PruningCard(state, onRecordPruning) } }
             if (loaded.weed.isWeed) {
                 val name = loaded.species?.name ?: loaded.plant.speciesName.orEmpty()
                 item { WeedCard(loaded.weed, locality, scientificName = name, onCompare = { onCompare(name) }) }
@@ -250,34 +294,16 @@ fun PlantDetailScreen(
                     item { NativeAlternatives(helper, loaded.species?.let { listOf(it.name) + it.synonyms } ?: listOf(name), kb, locality) }
                 }
             }
-            // Below a weed's card, which says what the law asks and comes first.
-            if (loaded.plant.status == PlantStatus.GROWING || flowered.isNotEmpty()) {
-                item {
-                    SeenInFlowerCard(
-                        records = flowered,
-                        today = today,
-                        canRecord = loaded.plant.status == PlantStatus.GROWING,
-                        onRecord = { day ->
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            scope.launch {
-                                val made = garden.recordFlowering(plantId, day)
-                                val date = UiFormat.longDate(day)
-                                if (made == null) {
-                                    notices?.show(resources.getString(R.string.flowering_already, date))
-                                } else {
-                                    notices?.show(resources.getString(R.string.flowering_recorded, date)) { garden.removeFlowering(made.id) }
-                                }
-                            }
-                        },
-                        onRemove = { record ->
-                            scope.launch {
-                                garden.removeFlowering(record.id)
-                                notices?.show(resources.getString(R.string.flowering_removed, UiFormat.longDate(record.day))) { garden.restoreFlowering(record) }
-                            }
-                        },
-                    )
+            // Active tracking cards with records or due tasks stay near the top; empty ones stay in the record menu so
+            // the plant's care facts appear right under the hero.
+            pot?.let { state ->
+                if (state.potted) {
+                    item { PotCard(state, today, onEdit = onEditPot, onRecord = onRecordCare) }
                 }
+                if (state.events.isNotEmpty()) item { PlantEventsCard(state.events, onRemoveEvent) }
             }
+            if (problems != null && plantProblems.isNotEmpty()) item { ProblemsCard(plantProblems, onOpenProblem, onLogProblem) }
+            if (pruneUrgent) prune?.let { state -> item { PruningCard(state, onRecordPruning) } }
             val unknownName = loaded.unknownName
             if (unknownName != null) {
                 // A plant without a record of its own says so, and what the facts below are for, if any.
@@ -305,18 +331,39 @@ fun PlantDetailScreen(
                 }
             }
             if (resolved != null) {
-                facts(resolved, loaded.species, loaded.plant.id, all, kb, locality.hemisphere, onEditFacts?.takeIf { loaded.species != null }, onEditPot.takeIf { pots != null && pot?.potted == false }) {
+                facts(
+                    resolved,
+                    loaded.species,
+                    loaded.plant.id,
+                    all,
+                    kb,
+                    locality.hemisphere,
+                    onEditFacts?.takeIf { loaded.species != null },
+                    onAddPot = null,
+                    onOpenPlant = onOpenPlant,
+                ) {
                     if (finds.isNotEmpty()) item { PhotoHistoryCard(finds, loaded.plant.speciesName, kb) { onOpenPhoto(it.photoId, it.id) } }
                 }
             }
-            if (resolved == null && pots != null && pot?.potted == false) {
-                // A plant the knowledge base does not have can be in a pot too.
+            if (growing || flowered.isNotEmpty()) {
                 item {
-                    OutlinedButton(onClick = onEditPot) {
-                        Icon(painterResource(R.drawable.ic_potted_plant), contentDescription = null, modifier = Modifier.size(IconSize.small))
-                        Text(stringResource(R.string.pot_add), modifier = Modifier.padding(start = Spacing.s))
-                    }
+                    SeenInFlowerCard(
+                        records = flowered,
+                        today = today,
+                        canRecord = growing,
+                        onRecord = recordFlowering,
+                        onRemove = { record ->
+                            scope.launch {
+                                garden.removeFlowering(record.id)
+                                notices?.show(resources.getString(R.string.flowering_removed, UiFormat.longDate(record.day))) { garden.restoreFlowering(record) }
+                            }
+                        },
+                    )
                 }
+            }
+            harvest?.takeIf { it.harvests.isNotEmpty() }?.let { state -> item { HarvestCard(state, onRecordHarvest, onOpenHarvest) } }
+            if (!pruneUrgent) {
+                prune?.takeIf { growing && (it.schedule != null || it.months != null) }?.let { state -> item { PruningCard(state, onRecordPruning) } }
             }
             if (resolved == null && finds.isNotEmpty()) {
                 item { PhotoHistoryCard(finds, loaded.plant.speciesName, kb) { onOpenPhoto(it.photoId, it.id) } }
@@ -380,23 +427,41 @@ fun PlantDetailScreen(
  * it is, where it grows and its badges.
  */
 @Composable
-private fun Header(view: PlantView, inFlower: Boolean) {
+private fun Header(view: PlantView, inFlower: Boolean, onOpenZone: ((String) -> Unit)? = null) {
     val species = view.species
     val planted = view.plant.plantedOn?.let { stringResource(R.string.plant_planted, UiFormat.longDate(it)) }
     val status = view.plant.status.takeIf { it != PlantStatus.GROWING }?.let { stringResource(it.label) }
+    val singleZoneId = view.plant.zoneIds.singleOrNull()
+    val zoneLine = listOfNotNull(
+        if (view.plant.quantity > 1) pluralStringResource(R.plurals.plant_count, view.plant.quantity, view.plant.quantity) else null,
+        view.zoneName?.let { stringResource(R.string.plant_zone, it) } ?: stringResource(R.string.plant_no_zone),
+    ).joinToString(" · ")
+    val clickableZone = singleZoneId != null && view.zoneName != null && onOpenZone != null
     RecordHero(
         title = view.title,
         subtitle = species?.displayName?.takeIf { it != view.title },
         scientific = species?.name,
         details = listOfNotNull(
             species?.let { listOfNotNull(it.form?.let { form -> stringResource(form.label) }, it.family).joinToString(" · ").ifBlank { null } },
-            listOfNotNull(
-                if (view.plant.quantity > 1) pluralStringResource(R.plurals.plant_count, view.plant.quantity, view.plant.quantity) else null,
-                view.zoneName?.let { stringResource(R.string.plant_zone, it) } ?: stringResource(R.string.plant_no_zone),
-            ).joinToString(" · "),
+            zoneLine.takeUnless { clickableZone },
             listOfNotNull(status, planted).joinToString(" · ").ifBlank { null },
         ),
-        tags = if (view.roles.isEmpty()) null else { { RoleBadges(view.roles, centred = true) } },
+        tags = if (view.roles.isEmpty() && !clickableZone) {
+            null
+        } else {
+            {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    if (clickableZone) {
+                        AssistChip(
+                            onClick = { onOpenZone(singleZoneId) },
+                            label = { Text(zoneLine) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_yard), contentDescription = null, modifier = Modifier.size(IconSize.small)) },
+                        )
+                    }
+                    if (view.roles.isNotEmpty()) RoleBadges(view.roles, centred = true)
+                }
+            }
+        },
     ) {
         PlantAvatar(species?.form, HeroPictureSize, thumbnail = view.plant.thumbnail, inFlower = inFlower)
     }
@@ -426,6 +491,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.facts(
     hemisphere: Hemisphere,
     onEditFacts: (() -> Unit)?,
     onAddPot: (() -> Unit)?,
+    onOpenPlant: ((String) -> Unit)? = null,
     /** The plant's photo history, which goes after its facts and before where they came from. */
     history: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
@@ -561,6 +627,21 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.facts(
                             Text(a.pair.reason, style = MaterialTheme.typography.bodyMedium)
                             if (a.inGarden.isNotEmpty()) {
                                 Text(stringResource(R.string.companion_in_garden, a.inGarden.joinToString(", ") { it.displayName }), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                if (onOpenPlant != null) {
+                                    val names = a.inGarden.map { it.name }.toSet()
+                                    val matching = all.filter { it.isGrowing && it.plant.id != plantId && it.species?.name in names }
+                                    if (matching.isNotEmpty()) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                            matching.forEach { plant ->
+                                                AssistChip(
+                                                    onClick = { onOpenPlant(plant.plant.id) },
+                                                    label = { Text(plant.title) },
+                                                    leadingIcon = { Icon(painterResource(R.drawable.ic_potted_plant), contentDescription = null, modifier = Modifier.size(IconSize.small)) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             Text(stringResource(a.pair.evidence.label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -697,7 +778,7 @@ private fun SeenInFlowerCard(
                 if (recordedToday) {
                     Line(stringResource(R.string.flowering_today_done))
                 } else {
-                    Button(onClick = { onRecord(today) }) { Text(stringResource(R.string.flowering_today)) }
+                    OutlinedButton(onClick = { onRecord(today) }) { Text(stringResource(R.string.flowering_today)) }
                 }
             }
             val otherDay: @Composable () -> Unit = { TextButton(onClick = { choosing = true }) { Text(stringResource(R.string.flowering_other_day)) } }

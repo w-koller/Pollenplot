@@ -12,7 +12,6 @@ STRINGS = {
     "setup_welcome_steps": "Setup takes a few minutes, in four steps.",
     "setup_welcome_step_location": "Where your garden is",
     "setup_welcome_step_models": "The models that identify plants and animals",
-    "setup_welcome_step_zones": "Your first zones",
     "setup_welcome_step_permissions": "Notifications and photos",
     "setup_welcome_later": "Every step can be skipped and changed later in Settings.",
     "setup_welcome_start": "Start",

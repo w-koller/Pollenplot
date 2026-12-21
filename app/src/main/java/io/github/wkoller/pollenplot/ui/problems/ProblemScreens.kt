@@ -55,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -313,6 +315,7 @@ fun ProblemScreen(
     val found by remember(id) { views.problem(id).map { Found(it) } }.collectAsStateWithLifecycle(initialValue = null)
     val view = found?.value
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val notices = io.github.wkoller.pollenplot.ui.components.LocalNotices.current
     val resolvedText = stringResource(R.string.problem_resolved_notice)
     val uri = LocalUriHandler.current
@@ -385,6 +388,7 @@ fun ProblemScreen(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (shown.problem.open) Button(onClick = onRecordTreatment) { Text(stringResource(R.string.problem_record_treatment)) }
                 OutlinedButton(onClick = {
+                    if (shown.problem.open) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch {
                         if (shown.problem.open) {
                             problems.setResolved(id, views.today())

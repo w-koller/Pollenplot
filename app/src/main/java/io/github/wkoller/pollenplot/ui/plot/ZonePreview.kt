@@ -110,7 +110,7 @@ fun ZonePreview(
 fun ZonePreviewCard(
     view: ZoneView,
     water: WaterState?,
-    onDismiss: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
     onArrange: (() -> Unit)? = null,
     onOpenPlant: ((String) -> Unit)? = null,
@@ -123,8 +123,10 @@ fun ZonePreviewCard(
                 Text(view.zone.name, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(view.zone.kind.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onDismiss) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.zone_preview_close))
+            onDismiss?.let { dismiss ->
+                IconButton(onClick = dismiss) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.zone_preview_close))
+                }
             }
         }
         if (view.plants.isEmpty()) {

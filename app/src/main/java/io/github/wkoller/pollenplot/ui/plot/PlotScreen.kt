@@ -1,7 +1,11 @@
 package io.github.wkoller.pollenplot.ui.plot
 
 import io.github.wkoller.pollenplot.ui.components.SegmentedGroup
+import io.github.wkoller.pollenplot.ui.components.TwoPane
+import io.github.wkoller.pollenplot.ui.components.expandedWindow
 import io.github.wkoller.pollenplot.ui.components.listPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import io.github.wkoller.pollenplot.ui.UiFormat
 import io.github.wkoller.pollenplot.ui.plants.icon
 import io.github.wkoller.pollenplot.ui.plants.label
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,6 +109,8 @@ fun PlotScreen(
     onLibrary: () -> Unit = {},
     onGraveyard: () -> Unit = {},
     onCompost: () -> Unit = {},
+    /** Opens "Add from photos", offered on an empty plot and in the More menu. */
+    onSeed: (() -> Unit)? = null,
     today: TodayViews? = null,
     onOpenWater: () -> Unit = {},
     onOpenBees: () -> Unit = {},
@@ -228,6 +235,7 @@ fun PlotScreen(
                 MoreItem(stringResource(R.string.plot_edit_layout), R.drawable.ic_edit) { editing = true }.takeIf { showCanvas },
                 MoreItem(stringResource(R.string.plot_add_structure), R.drawable.ic_house) { addingStructure = true }.takeIf { hasZones },
                 MoreItem(stringResource(R.string.plot_appearance), R.drawable.ic_palette) { choosingLook = true }.takeIf { showCanvas && settings != null },
+                onSeed?.let { MoreItem(stringResource(R.string.seed_title), R.drawable.ic_add_photo_alternate, it) },
                 MoreItem(stringResource(R.string.library_title), R.drawable.ic_local_florist, onLibrary),
                 MoreItem(stringResource(R.string.wishlist_title), R.drawable.ic_bookmark, onWishlist),
                 MoreItem(stringResource(R.string.graveyard_title), R.drawable.ic_deceased, onGraveyard),
@@ -236,6 +244,7 @@ fun PlotScreen(
                 MoreItem(stringResource(R.string.weeds_title), R.drawable.ic_grass, onWeeds),
             )
         },
+        omitAppMenu = if (onCalendar != null) setOf(stringResource(R.string.calendar_title)) else emptySet(),
         floatingActionButton = {
             // While Move and resize is open its own Done is the only one on the screen.
             if (editing && adjusting) {
@@ -261,7 +270,7 @@ fun PlotScreen(
     ) { padding ->
         when {
             loadedZones == null || loadedPlants == null -> Unit
-            !hasZones && loadedPlants.isEmpty() -> EmptyPlot(padding, onAddZone = { addingZone = true }, onAddPlant = { onAdd(AddAction.PLANT) }, onWeeds = onWeeds)
+            !hasZones && loadedPlants.isEmpty() -> EmptyPlot(padding, onAddZone = { addingZone = true }, onAddPlant = { onAdd(AddAction.PLANT) }, onWeeds = onWeeds, onSeed = onSeed)
             showCanvas -> BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
                 // With large text the card could fill the screen and push the canvas away, so it takes part of the
                 // height at most and scrolls inside.
@@ -339,11 +348,45 @@ fun PlotScreen(
                     }
                 }
             }
-            else -> PlotList(
-                loadedZones, loadedPlants, padding, onOpenZone, onOpenPlant, onAddZone = { addingZone = true }, onWeeds = onWeeds, water = waterState, fed = fed,
-                structures = structures, onOpenStructure = { structureDetails = it }, onGraveyard = onGraveyard,
-                header = { todayState?.let { TodayOnPlot(it, onOpenWater, onOpenBees, onOpenGuide, onReview, onWeeds, onOpenPlant, onOpenZone, { onAdd(AddAction.FEED) }, onOpenProblem, Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s), todayActions) } },
-            )
+            else -> {
+                val expanded = expandedWindow() && loadedZones.isNotEmpty()
+                var paneZoneId by rememberSaveable { mutableStateOf<String?>(null) }
+                val activeZone = loadedZones.firstOrNull { it.zone.id == paneZoneId } ?: loadedZones.firstOrNull()
+                val listContent: @Composable () -> Unit = {
+                    PlotList(
+                        loadedZones, loadedPlants, padding,
+                        onOpenZone = { id -> if (expanded) paneZoneId = id else onOpenZone(id) },
+                        onOpenPlant = onOpenPlant, onAddZone = { addingZone = true }, onWeeds = onWeeds, water = waterState, fed = fed,
+                        structures = structures, onOpenStructure = { structureDetails = it }, onGraveyard = onGraveyard,
+                        header = { todayState?.let { TodayOnPlot(it, onOpenWater, onOpenBees, onOpenGuide, onReview, onWeeds, onOpenPlant, onOpenZone, { onAdd(AddAction.FEED) }, onOpenProblem, Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s), todayActions) } },
+                    )
+                }
+                if (expanded && activeZone != null) {
+                    TwoPane(
+                        primary = listContent,
+                        secondary = {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(top = padding.calculateTopPadding() + Spacing.m, bottom = padding.calculateBottomPadding() + Spacing.xl, start = Spacing.l, end = Spacing.l),
+                            ) {
+                                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge) {
+                                    ZonePreviewCard(
+                                        view = activeZone,
+                                        water = waterState,
+                                        onDismiss = null,
+                                        onOpen = { onOpenZone(activeZone.zone.id) },
+                                        onOpenPlant = onOpenPlant,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                } else {
+                    listContent()
+                }
+            }
         }
     }
 
@@ -441,7 +484,7 @@ fun PlotScreen(
 }
 
 @Composable
-private fun EmptyPlot(padding: PaddingValues, onAddZone: () -> Unit, onAddPlant: () -> Unit, onWeeds: () -> Unit) {
+private fun EmptyPlot(padding: PaddingValues, onAddZone: () -> Unit, onAddPlant: () -> Unit, onWeeds: () -> Unit, onSeed: (() -> Unit)? = null) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding)) {
         item {
             EmptyState(
@@ -451,10 +494,38 @@ private fun EmptyPlot(padding: PaddingValues, onAddZone: () -> Unit, onAddPlant:
             )
         }
         item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.m), horizontalAlignment = Alignment.CenterHorizontally) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.s),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.m, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
                 Button(onClick = onAddZone) { Text(stringResource(R.string.plot_add_zone)) }
-                OutlinedButton(onClick = onAddPlant) { Text(stringResource(R.string.add_plant_by_name)) }
-                TextButton(onClick = onWeeds) { Text(stringResource(R.string.plot_weeds_near)) }
+                onSeed?.let { seed ->
+                    OutlinedButton(onClick = seed) {
+                        Icon(painterResource(R.drawable.ic_add_photo_alternate), contentDescription = null, modifier = Modifier.padding(end = Spacing.s))
+                        Text(stringResource(R.string.seed_title))
+                    }
+                }
+            }
+        }
+        item {
+            SegmentedGroup(Modifier.padding(top = Spacing.l)) {
+                row { segment ->
+                    ListItem(
+                        onClick = onAddPlant,
+                        leadingContent = { Icon(painterResource(R.drawable.ic_potted_plant), contentDescription = null) },
+                        shapes = segment.shapes,
+                        colors = segment.colors,
+                    ) { Text(stringResource(R.string.add_plant_by_name)) }
+                }
+                row { segment ->
+                    ListItem(
+                        onClick = onWeeds,
+                        leadingContent = { Icon(painterResource(R.drawable.ic_grass), contentDescription = null) },
+                        shapes = segment.shapes,
+                        colors = segment.colors,
+                    ) { Text(stringResource(R.string.plot_weeds_near)) }
+                }
             }
         }
     }

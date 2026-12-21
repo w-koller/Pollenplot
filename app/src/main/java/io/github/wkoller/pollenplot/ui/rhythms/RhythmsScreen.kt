@@ -8,6 +8,7 @@ import io.github.wkoller.pollenplot.ui.components.SectionHeading
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +41,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -85,9 +88,6 @@ fun RhythmsScreen(rhythms: RhythmsViews, onOpenSettings: () -> Unit, onOpenPlant
                     EmptyState(icon = R.drawable.ic_local_florist, title = stringResource(R.string.rhythms_empty_title), body = stringResource(R.string.rhythms_empty_body))
                 }
                 return@LazyColumn
-            }
-            item(key = "intro") {
-                Text(stringResource(R.string.rhythms_intro), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
             }
             feed(loaded)
             item(key = "calendar") { Calendar(loaded) }
@@ -169,7 +169,7 @@ fun RhythmsScreen(rhythms: RhythmsViews, onOpenSettings: () -> Unit, onOpenPlant
             }
             item(key = "plants") { SectionHeading(stringResource(R.string.rhythms_plants)) }
             item(key = "plants-head") { MonthHeader(loaded.month, Modifier.padding(horizontal = Spacing.l)) }
-            items(loaded.plants, key = { "row-" + it.id }) { plant -> PlantRow(plant, loaded.month) }
+            items(loaded.plants, key = { "row-" + it.id }) { plant -> PlantRow(plant, loaded.month) { onOpenPlant(plant.id) } }
             item(key = "plants-key") { PlantKey() }
         }
     }
@@ -406,7 +406,7 @@ private fun LevelCell(level: ForageLevel, current: Boolean, modifier: Modifier) 
 
 /** One plant's year: its expected flowering shaded, its peak deeper, and a dot where photos showed it flowering. */
 @Composable
-private fun PlantRow(plant: RhythmPlant, current: Month) {
+private fun PlantRow(plant: RhythmPlant, current: Month, onClick: () -> Unit) {
     val words = listWords()
     val locale = locale()
     val expected = if (plant.flowering.isEmpty) stringResource(R.string.rhythms_not_recorded) else stringResource(R.string.rhythms_expected_in, UiFormat.months(plant.flowering, words, locale))
@@ -415,9 +415,14 @@ private fun PlantRow(plant: RhythmPlant, current: Month) {
     val cells: @Composable RowScope.() -> Unit = {
         Month.entries.forEach { month -> FloweringCell(month in plant.flowering, month in plant.peak, month in plant.seenFlowering, month == current) }
     }
-    val modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xxs).clearAndSetSemantics { contentDescription = summary }
+    val modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = Spacing.l, vertical = Spacing.xs)
+        .clearAndSetSemantics { contentDescription = summary }
     if (largeText()) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs), horizontalAlignment = Alignment.Start) {
             Text(plant.title, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), content = cells)
         }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.produceState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,8 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -85,7 +88,10 @@ import io.github.wkoller.pollenplot.domain.id.ZoneSuggestion
 import io.github.wkoller.pollenplot.domain.wildlife.Behaviour
 import io.github.wkoller.pollenplot.domain.wildlife.LifeGroup
 import io.github.wkoller.pollenplot.ui.components.DetailScaffold
+import io.github.wkoller.pollenplot.ui.components.PhotoViewer
 import io.github.wkoller.pollenplot.ui.components.PollenLoadingIndicator
+import io.github.wkoller.pollenplot.ui.theme.IconSize
+import io.github.wkoller.pollenplot.ui.theme.PollenTheme
 import io.github.wkoller.pollenplot.ui.plants.ZoneChooser
 import io.github.wkoller.pollenplot.ui.weeds.WeedHelp
 import kotlinx.coroutines.CancellationException
@@ -256,6 +262,8 @@ fun PhotoReviewScreen(
     var flowers by rememberSaveable(stateSaver = FlowersSaver) { mutableStateOf(emptyMap<String, Boolean>()) }
     val notices = LocalNotices.current
     val resources = LocalResources.current
+    val haptics = LocalHapticFeedback.current
+    var enlarging by remember { mutableStateOf<File?>(null) }
     // At home a decided find leaves the screen and a message says what happened, so the next find is at hand. Away
     // from home the cards stay, because a find let go there is deleted with its photo when the screen closes.
     val leaving = !field
@@ -265,6 +273,7 @@ fun PhotoReviewScreen(
     val openPlant by rememberUpdatedState(onOpenPlant)
     val attach: (DetectionRecord, String, Boolean) -> Unit = { detection, plantId, flowering ->
         decided = true
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         actions.attach(detection, plantId, flowering)
         if (leaving) {
             val title = plantTitles[plantId]
@@ -278,6 +287,7 @@ fun PhotoReviewScreen(
         ReviewCallbacks(
             onAdd = { detection, species, custom, zoneIds, each, quantity, counts, flowering ->
                 decided = true
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 actions.add(detection, species, custom, zoneIds, each, quantity, counts, flowering) { plantId ->
                     if (leaving) {
                         val zone = zoneIds.mapNotNull { zoneNames[it] }.joinToString(", ").ifEmpty { null }
@@ -314,6 +324,7 @@ fun PhotoReviewScreen(
             onCompare = onCompare?.let { compare -> { detection, species -> compare(detection.id, species) } },
             onAddSighting = { detection, species, label, zoneId, plantIds, behaviours ->
                 decided = true
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 actions.addSighting(detection, species, label, zoneId, plantIds, behaviours)
                 if (leaving) {
                     val zone = zoneId?.let { zoneNames[it] }
@@ -470,7 +481,7 @@ fun PhotoReviewScreen(
                 shown.forEach { review ->
                     item(key = "photo-${review.photo.id}") {
                         Column(Modifier.readable(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                            MarkedPhoto(review)
+                            MarkedPhoto(review, onEnlarge = { enlarging = it })
                             photoHeading(review)
                             // Several cards for one plant are made one here, by the person who can see the photo.
                             val waiting = review.detections.count { it.status == DetectionStatus.NEEDS_REVIEW && !it.group.isWildlife }
@@ -519,32 +530,61 @@ fun PhotoReviewScreen(
             }
         }
     }
+    enlarging?.let { file ->
+        PhotoViewer(file = file, title = title, credit = null, onDismiss = { enlarging = null })
+    }
 }
 
 
-/** The photo, with a numbered marker in the middle of each plant found, matching the numbers on the cards. */
+/**
+ * The photo, capped in height so the first suggestion card stays visible without scrolling, with a numbered marker in
+ * the middle of each plant found. Pressing it opens the photo full screen when [onEnlarge] is given.
+ */
 @Composable
-fun MarkedPhoto(review: PhotoReview) {
+fun MarkedPhoto(review: PhotoReview, onEnlarge: ((File) -> Unit)? = null) {
     val context = LocalContext.current
     val file = remember(review.photo.path) { File(context.filesDir, review.photo.path) }
     val ratio = if (review.photo.height > 0) review.photo.width.toFloat() / review.photo.height else 4f / 3f
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(ratio).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-        if (review.detections.size > 1) {
-            val marker = 32.dp
-            review.detections.forEachIndexed { i, detection ->
-                val x = maxWidth * ((detection.box.left + detection.box.right) / 2f / BoxBp.FULL) - marker / 2
-                val y = maxHeight * ((detection.box.top + detection.box.bottom) / 2f / BoxBp.FULL) - marker / 2
-                val number = (i + 1).toString()
-                // An outline keeps each number clear of the leaves behind it.
-                Box(
-                    Modifier.offset(x, y).size(marker).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                        .clearAndSetSemantics { contentDescription = number },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+    val enlargeLabel = stringResource(R.string.photo_enlarge)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .then(if (onEnlarge != null) Modifier.clickable(role = Role.Button, onClickLabel = enlargeLabel) { onEnlarge(file) } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        BoxWithConstraints(Modifier.heightIn(max = 260.dp).aspectRatio(ratio, matchHeightConstraintsFirst = true)) {
+            AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            if (review.detections.size > 1) {
+                val marker = 32.dp
+                review.detections.forEachIndexed { i, detection ->
+                    val x = maxWidth * ((detection.box.left + detection.box.right) / 2f / BoxBp.FULL) - marker / 2
+                    val y = maxHeight * ((detection.box.top + detection.box.bottom) / 2f / BoxBp.FULL) - marker / 2
+                    val number = (i + 1).toString()
+                    // An outline keeps each number clear of the leaves behind it.
+                    Box(
+                        Modifier.offset(x, y).size(marker).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                            .clearAndSetSemantics { contentDescription = number },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+                    }
                 }
+            }
+        }
+        if (onEnlarge != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(Spacing.s)
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(PollenTheme.colors.scrim.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_open_in_full), contentDescription = enlargeLabel, tint = PollenTheme.colors.onScrim, modifier = Modifier.size(IconSize.small))
             }
         }
     }

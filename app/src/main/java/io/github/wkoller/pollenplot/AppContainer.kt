@@ -127,6 +127,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.wkoller.pollenplot.seed.SeedImporter
+import io.github.wkoller.pollenplot.seed.SeedNames
+import io.github.wkoller.pollenplot.seed.SeedPhotosWorker
+import io.github.wkoller.pollenplot.seed.SeedService
+import io.github.wkoller.pollenplot.seed.SeedSessionStore
+import io.github.wkoller.pollenplot.ui.water.label
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.OutputStream
 import java.time.Clock
 import java.time.Instant
@@ -304,6 +311,19 @@ class AppContainer(
     val assistant: Assistant = assistant ?: GardenAssistant(appContext, gemma, views, garden, knowledge, meaning, settingsStore, askViews::current) { error ->
         Log.w("GardenAssistant", "Gemma 4 could not answer", error)
     }
+    val seedStore = SeedSessionStore(File(appContext.filesDir, "seed"), File(appContext.cacheDir, "seed"))
+    private val seedImporter = SeedImporter(
+        this.database, garden, pots, water, habitat, hotels,
+        SeedNames({ appContext.getString(it.label) }, appContext.getString(R.string.seed_hotel_name)), clock,
+    )
+
+    /** Starts the models on the photos of "Add from photos"; tests that have no WorkManager run them themselves. */
+    var lookAtSeedPhotos: () -> Unit = { SeedPhotosWorker.enqueue(appContext) }
+    val seed = SeedService(appContext, seedStore, garden, analysis, photos, this.gallery, knowledge, settingsStore, seedImporter, clock) { lookAtSeedPhotos() }
+
+    /** An answer shared with Pollenplot from Claude, Gemini or another app, until the "Add from photos" screen takes it. */
+    val seedInbox = MutableStateFlow<String?>(null)
+
     val backups = BackupService(appContext, this.database, settingsStore, clock, ::exportJsonLd, ::afterRestore, scope)
 
     init {

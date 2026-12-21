@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wkoller.pollenplot.R
 import io.github.wkoller.pollenplot.ui.components.ToggleRow
+import io.github.wkoller.pollenplot.ui.components.formField
+import io.github.wkoller.pollenplot.ui.components.rememberFormCheck
 import kotlinx.coroutines.flow.map
 import io.github.wkoller.pollenplot.ui.components.MissingRecord
 import io.github.wkoller.pollenplot.ui.components.Found
@@ -117,6 +121,8 @@ fun ZoneDetailScreen(
     onOpenHive: (String) -> Unit = {},
     onOpenNativeHive: (String) -> Unit = {},
     onOpenHotel: (String) -> Unit = {},
+    /** Records a watering for this zone (or its line) today; without it only the Water tab link is shown. */
+    onWatered: ((lineId: String?, zoneName: String) -> Unit)? = null,
 ) {
     val found by remember(zoneId) { views.zone(zoneId).map { Found(it) } }.collectAsStateWithLifecycle(initialValue = null)
     val view = found?.value
@@ -149,6 +155,7 @@ fun ZoneDetailScreen(
         )
     }
     val list = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
     DetailScaffold(
         title = loaded?.zone?.name.orEmpty(),
         onBack = onBack,
@@ -223,7 +230,20 @@ fun ZoneDetailScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
-                        TextButton(onClick = onOpenWater) { Text(stringResource(R.string.zone_open_water)) }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            if (onWatered != null && watering != null && watering.lastWatered != plans.today) {
+                                val record = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onWatered(watering.line?.id, watering.line?.name ?: zone.name)
+                                }
+                                if (watering.due) {
+                                    Button(onClick = record) { Text(stringResource(R.string.water_watered)) }
+                                } else {
+                                    OutlinedButton(onClick = record) { Text(stringResource(R.string.water_watered)) }
+                                }
+                            }
+                            TextButton(onClick = onOpenWater) { Text(stringResource(R.string.zone_open_water)) }
+                        }
                     }
                 }
             }
@@ -287,8 +307,7 @@ fun ZoneEditorScreen(garden: GardenRepository, zoneId: String, onBack: () -> Uni
     var denseShrubs by rememberSaveable { mutableStateOf(false) }
     var area by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
-    var nameError by rememberSaveable { mutableStateOf(false) }
-    var areaError by rememberSaveable { mutableStateOf(false) }
+    val check = rememberFormCheck()
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -316,17 +335,17 @@ fun ZoneEditorScreen(garden: GardenRepository, zoneId: String, onBack: () -> Uni
         mulched != zone.mulched || rocksAndLogs != zone.rocksAndLogs || denseShrubs != zone.denseShrubs ||
         area.trim() != storedArea || notes.trim() != zone.notes
 
-    /** Saves the form and goes back, or marks what needs fixing and stays. */
+    val nameProblem = stringResource(R.string.zone_name_needed).takeIf { name.isBlank() }
+    val areaProblem = stringResource(R.string.zone_area_invalid).takeIf { area.isNotBlank() && UiFormat.parseSquareMetres(area) == null }
+
+    /** Saves the form and goes back, or marks what needs fixing and takes the reader to the first. */
     fun save() {
+        if (!check.passes(ZONE_NAME to nameProblem, ZONE_AREA to areaProblem)) return
         val measured = if (area.isBlank()) null else UiFormat.parseSquareMetres(area)
-        nameError = name.isBlank()
-        areaError = area.isNotBlank() && measured == null
-        if (!nameError && !areaError) {
-            scope.launch {
-                garden.updateZone(zone.copy(name = name.trim(), kind = kind, sun = sun, soil = soil, mulched = mulched, rocksAndLogs = rocksAndLogs, denseShrubs = denseShrubs, measuredAreaCm2 = measured, notes = notes.trim()))
-                // The database finishes on its own thread; going back has to happen on the main one.
-                withContext(Dispatchers.Main) { onBack() }
-            }
+        scope.launch {
+            garden.updateZone(zone.copy(name = name.trim(), kind = kind, sun = sun, soil = soil, mulched = mulched, rocksAndLogs = rocksAndLogs, denseShrubs = denseShrubs, measuredAreaCm2 = measured, notes = notes.trim()))
+            // The database finishes on its own thread; going back has to happen on the main one.
+            withContext(Dispatchers.Main) { onBack() }
         }
     }
 
@@ -352,19 +371,12 @@ fun ZoneEditorScreen(garden: GardenRepository, zoneId: String, onBack: () -> Uni
             item {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = {
-                        name = it
-                        nameError = false
-                    },
+                    onValueChange = { name = it },
                     label = { Text(stringResource(R.string.zone_name_label)) },
                     singleLine = true,
-                    isError = nameError,
-                    supportingText = if (nameError) {
-                        { Text(stringResource(R.string.zone_name_needed)) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                    isError = check.isError(nameProblem),
+                    supportingText = check.supporting(nameProblem),
+                    modifier = Modifier.fillMaxWidth().formField(check, ZONE_NAME, nameProblem),
                 )
             }
             item { ChipGroup(stringResource(R.string.zone_kind_label), ZoneKind.entries, kind, { stringResource(it.label) }) { kind = it } }
@@ -382,16 +394,13 @@ fun ZoneEditorScreen(garden: GardenRepository, zoneId: String, onBack: () -> Uni
             item {
                 OutlinedTextField(
                     value = area,
-                    onValueChange = {
-                        area = it
-                        areaError = false
-                    },
+                    onValueChange = { area = it },
                     label = { Text(stringResource(R.string.zone_measured_area)) },
-                    supportingText = { Text(stringResource(if (areaError) R.string.zone_area_invalid else R.string.zone_measured_area_help)) },
-                    isError = areaError,
+                    supportingText = check.supporting(areaProblem, stringResource(R.string.zone_measured_area_help)),
+                    isError = check.isError(areaProblem),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().formField(check, ZONE_AREA, areaProblem),
                 )
             }
             item {
@@ -467,3 +476,6 @@ private fun AddPlantToZoneSheet(zoneName: String, onDismiss: () -> Unit, onLibra
         }
     }
 }
+
+private const val ZONE_NAME = "name"
+private const val ZONE_AREA = "area"

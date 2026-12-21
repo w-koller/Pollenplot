@@ -13,9 +13,11 @@ enum class IdSource { AIY_PLANTS, AIY_BIRDS, AIY_INSECTS, BIOCAP, GEMMA, USER }
 
 /**
  * Where a photo came from. A [FIELD] photo was taken away from home to find out what a plant is; its finds never wait in
- * the Review queue, and are saved to the wishlist or let go.
+ * the Review queue, and are saved to the wishlist or let go. An [ASSISTANT] photo was chosen for "Add from photos" and
+ * shared with Claude or Gemini; its finds are reviewed with the assistant's answer, and once that is done it becomes an
+ * [IMPORT] photo, whose finds left over wait in the Review queue.
  */
-enum class PhotoOrigin { CAMERA, IMPORT, LIBRARY, FIELD }
+enum class PhotoOrigin { CAMERA, IMPORT, LIBRARY, FIELD, ASSISTANT }
 
 /**
  * How much of a photo is looked at for plants. A photo taken of one plant gives one card for the plant in the middle; a

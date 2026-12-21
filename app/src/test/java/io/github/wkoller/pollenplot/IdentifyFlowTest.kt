@@ -71,7 +71,7 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(application = TestApp::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class IdentifyFlowTest {
     // The classic rule runs coroutines at once, so flows from the database reach the screen while the test waits.
     @get:Rule

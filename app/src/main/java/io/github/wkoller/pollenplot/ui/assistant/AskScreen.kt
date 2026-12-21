@@ -27,7 +27,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -137,7 +139,17 @@ fun AskScreen(
         }
     }
 
-    DetailScaffold(title = stringResource(if (subject == AskSubject.Garden) R.string.ask_garden_title else R.string.ask_title), onBack = onBack) { padding ->
+    DetailScaffold(
+        title = stringResource(if (subject == AskSubject.Garden) R.string.ask_garden_title else R.string.ask_title),
+        onBack = onBack,
+        actions = {
+            if (exchanges.isNotEmpty()) {
+                IconButton(onClick = model::reset) {
+                    Icon(painterResource(R.drawable.ic_restart_alt), contentDescription = stringResource(R.string.ask_new_chat))
+                }
+            }
+        },
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
                 item(key = "intro") {
@@ -174,24 +186,27 @@ fun AskScreen(
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = question,
-                    onValueChange = { question = it },
-                    label = { Text(stringResource(R.string.ask_hint)) },
-                    maxLines = 4,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { send() }),
-                    modifier = Modifier.weight(1f),
-                )
-                if (busy) {
-                    OutlinedButton(onClick = model::stop) { Text(stringResource(R.string.ask_stop)) }
-                } else {
-                    Button(onClick = send, enabled = question.isNotBlank()) { Text(stringResource(R.string.ask_send)) }
+            HorizontalDivider()
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = question,
+                        onValueChange = { question = it },
+                        label = { Text(stringResource(R.string.ask_hint)) },
+                        maxLines = 4,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (busy) {
+                        OutlinedButton(onClick = model::stop) { Text(stringResource(R.string.ask_stop)) }
+                    } else {
+                        Button(onClick = send, enabled = question.isNotBlank()) { Text(stringResource(R.string.ask_send)) }
+                    }
                 }
             }
         }

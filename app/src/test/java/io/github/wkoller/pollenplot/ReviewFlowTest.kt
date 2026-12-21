@@ -103,7 +103,7 @@ class ReviewFlowTest {
         app.container.knowledge.await()
         app.container.settingsStore.update { it.copy(gardenState = AuState.QLD) }
         val ids = DemoGarden.seed(garden)
-        val photo = app.gallery.add(1, Instant.now().minus(Duration.ofDays(2)), bedPhoto)
+        val photo = app.gallery.add(1, app.container.clock.instant().minus(Duration.ofDays(2)), bedPhoto)
         app.container.scanner.scanLibraryPhoto(photo)
         ids
     }

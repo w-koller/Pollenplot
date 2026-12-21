@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +48,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -116,8 +119,10 @@ fun WaterScreen(
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val resources = LocalResources.current
+    val haptics = LocalHapticFeedback.current
     // A watering is recorded with one press, so the message that answers it can take it back.
     fun watered(watering: Watering, name: String) = scope.launch {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         water.recordWatering(watering)
         notices?.show(resources.getString(R.string.water_watered_notice, name)) { water.deleteWatering(watering.id) }
     }
@@ -202,8 +207,10 @@ fun WaterScreen(
                 }
             }
             if (loaded.lines.isNotEmpty()) {
+                // Lines due today come first so what needs watering is immediately at the top.
+                val sortedLines = loaded.lines.sortedBy { it.plan.reason != PlanReason.DUE }
                 item(key = "lines") { SectionHeading(stringResource(R.string.water_lines)) }
-                items(loaded.lines, key = { "line-" + it.line.id }) { view ->
+                items(sortedLines, key = { "line-" + it.line.id }) { view ->
                     PlanCard(
                         title = view.line.name,
                         subtitle = listOf(stringResource(view.line.method.label), view.zoneNames.joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · "),
@@ -224,8 +231,9 @@ fun WaterScreen(
                 }
             }
             if (loaded.byHand.isNotEmpty()) {
+                val sortedByHand = loaded.byHand.sortedBy { it.plan.reason != PlanReason.DUE }
                 item(key = "hand") { SectionHeading(stringResource(R.string.water_by_hand)) }
-                items(loaded.byHand, key = { "hand-" + it.zone.id }) { view ->
+                items(sortedByHand, key = { "hand-" + it.zone.id }) { view ->
                     PlanCard(
                         title = view.zone.name,
                         subtitle = null,
@@ -243,6 +251,7 @@ fun WaterScreen(
                 }
             }
             current?.let { chosen ->
+                item(key = "settings-heading") { SectionHeading(stringResource(R.string.water_settings)) }
                 item(key = "reminders") {
                     Column {
                         SegmentedGroup {
@@ -308,6 +317,13 @@ private fun PlanCard(
                 Text(planText(plan, byHand, window), style = MaterialTheme.typography.bodyLarge)
             }
             if (plan.reason == PlanReason.DUE || plan.reason == PlanReason.NOT_YET || plan.reason == PlanReason.WAITING_FOR_RAIN) {
+                val usedFraction = (plan.usedTodayBp / 10_000f).coerceIn(0f, 1f)
+                LinearProgressIndicator(
+                    progress = { usedFraction },
+                    color = if (plan.reason == PlanReason.DUE) MaterialTheme.colorScheme.error else PollenTheme.colors.water.colour,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                )
                 Text(stringResource(R.string.water_used, plan.usedTodayBp / 100), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (byHand && plan.reason == PlanReason.DUE) {
@@ -337,7 +353,11 @@ private fun PlanCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (lastWatered != today && plan.reason != PlanReason.NOTHING_TO_COUNT) {
-                OutlinedButton(onClick = onWatered) { Text(stringResource(R.string.water_watered)) }
+                if (plan.reason == PlanReason.DUE) {
+                    Button(onClick = onWatered) { Text(stringResource(R.string.water_watered)) }
+                } else {
+                    OutlinedButton(onClick = onWatered) { Text(stringResource(R.string.water_watered)) }
+                }
             }
         }
     }
