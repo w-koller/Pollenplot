@@ -1,5 +1,6 @@
 package io.github.wkoller.pollenplot.ui.components
 
+import androidx.compose.runtime.compositionLocalOf
 import io.github.wkoller.pollenplot.R
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
@@ -31,13 +32,16 @@ import io.github.wkoller.pollenplot.ui.theme.Spacing
 /** Keeps content to a readable width on wide screens. */
 fun Modifier.readable() = fillMaxWidth().wrapContentWidth().widthIn(max = Spacing.readableWidth)
 
+/** The width of the pane a screen is drawn in, which [TwoPane] gives, or null when it has the whole window. */
+val LocalPaneWidth = compositionLocalOf<Dp?> { null }
+
 /**
  * The space to leave on each side of a list so its items keep to a readable width on a wide screen, while the list
- * still scrolls from anywhere across the window. On a phone it is nothing.
+ * still scrolls from anywhere across the window, or across its pane when there are two. On a phone it is nothing.
  */
 @Composable
 fun readableSides(): Dp {
-    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val width = LocalPaneWidth.current ?: with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     return ((width - Spacing.readableWidth) / 2).coerceAtLeast(0.dp)
 }
 

@@ -21,7 +21,8 @@ STRINGS = {
     "identify_accurate_note": "These suggestions come from the accurate pack on your phone. Its first suggestion is "
     "not always right, so please check the others, and press “It is another plant” if none of them is right.",
     "identify_get_pack": "Get the accurate pack",
-    "identify_quick_note": "These suggestions come from the quick model, which knows few Australian plants.",
+    "identify_quick_note": "The quick model knows few Australian plants and is often wrong about them. Please press “It "
+    "is another plant” if none of these is right.",
     "photo_enlarge": "Show the photo full screen",
     "identify_failed_title": "The photo could not be identified.",
     "identify_failed": "Please try again. Nothing was added to your garden.",

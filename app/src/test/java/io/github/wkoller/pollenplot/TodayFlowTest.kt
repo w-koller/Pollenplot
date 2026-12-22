@@ -1,5 +1,6 @@
 package io.github.wkoller.pollenplot
 
+import androidx.compose.ui.test.hasContentDescription
 import android.graphics.Bitmap
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -89,6 +90,19 @@ class TodayFlowTest {
 
         // The message's Undo takes the watering back, and the job is due again.
         compose.onNodeWithText("Undo").performClick()
+        waitFor(hasText("Please water Veg Patch", substring = true))
+    }
+
+    @Test
+    fun aFoldedCardSaysWhatIsUrgentInWords() {
+        runBlocking { app.container.bees.addHive("Old hive", HiveType.LANGSTROTH_8, null, null, 2025, LocalDate.of(2026, 3, 1)) }
+        val state = runBlocking { app.container.today.state.first { s -> s.items.any { it is TodayItem.HiveCheck && it.overdue } } }
+        assertTrue(state.items.isNotEmpty())
+        compose.setContent { PollenplotTheme(Settings()) { Surface { AppRoot(app.container) } } }
+        compose.pressWhenShown(hasContentDescription("Hide today's jobs"))
+        waitFor(hasText("jobs due, ", substring = true) and hasText(" urgent", substring = true))
+        shot("plot_today_folded")
+        compose.pressWhenShown(hasContentDescription("Show today's jobs"))
         waitFor(hasText("Please water Veg Patch", substring = true))
     }
 

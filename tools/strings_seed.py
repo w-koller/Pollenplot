@@ -90,8 +90,6 @@ STRINGS = {
     "seed_round_paste_again": "Paste again",
     "seed_round_remove": "Remove round",
     "seed_round_removed": "Removed round %1$d.",
-    "seed_round_options": "Show options for round %1$d",
-    "seed_round_hide_options": "Hide options for round %1$d",
     "seed_select_all": "Select all",
     "seed_select_none": "Clear all",
     "seed_add_more": "Add more photos",
@@ -176,6 +174,10 @@ PLURALS = {
     "seed_photos_waiting": {
         "one": "The models are still looking at %d photo. Please press Check again when they are done.",
         "other": "The models are still looking at %d photos. Please press Check again when they are done.",
+    },
+    "seed_left_unticked": {
+        "one": "%d plant is in doubt and stays unticked. Please check its name before you add it.",
+        "other": "%d plants are in doubt and stay unticked. Please check their names before you add them.",
     },
     "seed_plant_count": {"one": "%d plant", "other": "%d plants"},
     "seed_import_count": {"one": "Add %d record", "other": "Add %d records"},

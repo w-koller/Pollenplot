@@ -518,6 +518,7 @@ private fun ReviewStage(
     val noneChosen = stringResource(R.string.seed_import_none)
     val notices = LocalNotices.current
     val haptics = LocalHapticFeedback.current
+    val resources = LocalResources.current
     val hasItems = !review.isEmpty || review.alsoFound.isNotEmpty()
     DetailScaffold(
         title = stringResource(R.string.seed_review_title),
@@ -538,7 +539,12 @@ private fun ReviewStage(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (hasItems) {
-                        TextButton(onClick = { model.selectAll(review, count == 0) }) {
+                        TextButton(
+                            onClick = {
+                                val left = model.selectAll(review, count == 0)
+                                if (left > 0) notices?.show(resources.getQuantityString(R.plurals.seed_left_unticked, left, left))
+                            },
+                        ) {
                             Text(stringResource(if (count == 0) R.string.seed_select_all else R.string.seed_select_none))
                         }
                     }

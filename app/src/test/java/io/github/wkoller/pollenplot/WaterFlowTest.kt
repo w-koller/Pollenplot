@@ -1,5 +1,6 @@
 package io.github.wkoller.pollenplot
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
@@ -207,6 +208,26 @@ class WaterFlowTest {
         compose.scrollTo(hasText("This zone is watered by hand."))
         compose.onAllNodesWithText("Water today at 5:00 am, about", substring = true).onFirst().assertExists()
         compose.onNodeWithText("See the watering plan").assertExists()
+    }
+
+    @Test
+    fun aZoneWithNothingToCountIsNotAskedAboutWatering() {
+        runBlocking {
+            val garden = app.container.garden
+            garden.addPlant(null, "Mystery shrub", garden.addZone("Odd Corner", ZoneKind.GARDEN_BED).id)
+            water.refreshWeather(app.container.settingsStore.current().gardenPlace!!)
+        }
+        show()
+        compose.pressWhenShown(hasContentDescription("Show as a list"))
+        compose.scrollTo(hasText("Odd Corner"))
+        compose.onNodeWithText("Odd Corner").performClick()
+        compose.scrollTo(hasText("See the watering plan"))
+        compose.onNodeWithText("I watered today").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        // A zone whose plants are known does ask.
+        compose.scrollTo(hasText("Veg Patch"))
+        compose.onNodeWithText("Veg Patch").performClick()
+        compose.scrollTo(hasText("I watered today"))
     }
 
     @Test

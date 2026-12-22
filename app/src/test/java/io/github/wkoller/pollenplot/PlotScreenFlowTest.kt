@@ -1,5 +1,9 @@
 package io.github.wkoller.pollenplot
 
+import io.github.wkoller.pollenplot.ui.plot.TileCounts
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.semantics.SemanticsProperties
 import io.github.wkoller.pollenplot.data.prefs.NorthSide
 import io.github.wkoller.pollenplot.data.prefs.PlotLayer
@@ -81,6 +85,37 @@ class PlotScreenFlowTest {
         compose.onNodeWithText("Rosemary").performClick()
         waitFor(hasText("Salvia rosmarinus"))
         shot("plant_rosemary")
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun theListAndAZoneSideBySideOnATablet() = listBesideAZone("plot_list_tablet")
+
+    @Test
+    @Config(qualifiers = "w900dp-h800dp-mdpi")
+    fun theListAndAZoneSideBySideOnASmallTablet() = listBesideAZone("plot_list_tablet_small")
+
+    private fun listBesideAZone(name: String) {
+        seed()
+        show()
+        compose.pressWhenShown(hasContentDescription("Show as a list"))
+        waitFor(hasText("Open zone"))
+        // The first zone is beside the list, so its name is there twice, and another's only on its card.
+        val card = compose.onNode(hasText("Hive Corner") and hasClickAction())
+        card.assertIsDisplayed()
+        assertTrue("The card has room: ${card.getBoundsInRoot()}", card.getBoundsInRoot().run { right - left } >= 200.dp)
+        card.performClick()
+        waitFor(hasText("Rosemary"))
+        shot(name)
+    }
+
+    @Test
+    fun aSmallTileKeepsItsCounts() {
+        assertEquals(TileCounts.BESIDE_NAME, TileCounts.of(200f, 100f, flowers = true))
+        assertEquals(TileCounts.WITH_FLOWERS, TileCounts.of(120f, 100f, flowers = true))
+        assertEquals(TileCounts.OWN_ROW, TileCounts.of(120f, 100f, flowers = false))
+        assertEquals("Too short for a second row", TileCounts.BESIDE_NAME, TileCounts.of(120f, 50f, flowers = false))
+        assertEquals(TileCounts.HIDDEN, TileCounts.of(80f, 100f, flowers = false))
     }
 
     @Test

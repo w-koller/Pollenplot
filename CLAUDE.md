@@ -135,7 +135,7 @@ is always ready to tag.
     jobs ahead sit with their rules: `FeedPlanner.upcoming`, `PruneTasks.upcoming`, `HotelCare.nextClean` and
     `ProblemTasks.upcoming`. `app/data/CalendarViews` gathers every job from today on, `notify/CalendarListCheck`
     sends a list schedule's to-do list, and `HiveReminderWorker` runs the checks that can wait only on a reminder
-    day. `ui/calendar` holds the month, the to-do list, a day's page and `CalendarWords`, the words a job is told in.
+    day. `ui/calendar` holds the month with the chosen day's jobs, the to-do list and `CalendarWords`, the words a job is told in.
   - `compost/`: `CompostBin`, `CompostBatch` (one fill, started, filled and emptied), `CompostEvent` (turns,
     waterings and temperatures) and `CompostStages` (the phase, from the days since filling or a reading from
     the last three days, and the turns and looks due; its sources and which numbers are Pollenplot's reading are in its
@@ -257,7 +257,8 @@ is always ready to tag.
   host, given through `LocalNotices` by `AppRoot` and shown by both scaffolds: `notices.show(message) { undo }`, or with `action = "Open"` for a button that does something else; a
   screen test that wants its messages provides `rememberNotices()` itself; and `TabScaffold`'s More menu, which holds
   a tab's own `more` choices and then `LocalAppMenu`'s, pressed in tests with `fromMore` in `TestGarden.kt`; `Layout.kt`
-  has `SectionHeading`, `ChipGroup`, `readable()` and `readableSides()` for a list's sides on a wide screen;
+  has `SectionHeading`, `ChipGroup`, `readable()` and `readableSides()` for a list's sides on a wide screen, which
+  come from the pane's width inside `TwoPane`;
   `FormCheck.kt` is how every form checks itself: Save is never greyed out for something missing or wrong. Each form
   works out a "Please …" message for each field that needs one, marks the field with `Modifier.formField`, gives it
   `check.isError` and `check.supporting` (or `FieldProblem` under a group of chips), and starts Save's `onClick` with

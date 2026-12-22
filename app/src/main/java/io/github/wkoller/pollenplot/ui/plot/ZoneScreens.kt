@@ -231,7 +231,7 @@ fun ZoneDetailScreen(
                             )
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            if (onWatered != null && watering != null && watering.lastWatered != plans.today) {
+                            if (onWatered != null && watering != null && watering.counted && watering.lastWatered != plans.today) {
                                 val record = {
                                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                     onWatered(watering.line?.id, watering.line?.name ?: zone.name)

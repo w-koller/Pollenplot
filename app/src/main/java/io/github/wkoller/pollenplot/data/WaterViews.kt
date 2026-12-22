@@ -46,8 +46,8 @@ data class PotsWarning(val zones: List<Zone>, val maxTenthsC: Int)
 
 /**
  * How a zone is watered and when next, for the Plot and the zone's page: its [line], or null when it is watered by
- * hand, the next watering the forecast holds, the plants on its line that pairing flags, when it was last watered, and
- * whether a watering is due today.
+ * hand, the next watering the forecast holds, the plants on its line that pairing flags, when it was last watered,
+ * whether a watering is due today, and whether it has plants whose water can be [counted].
  */
 data class ZoneWatering(
     val line: WateringLine?,
@@ -55,6 +55,7 @@ data class ZoneWatering(
     val pairing: List<PairingNote>,
     val lastWatered: LocalDate? = null,
     val due: Boolean = false,
+    val counted: Boolean = true,
 )
 
 data class WaterState(
@@ -137,10 +138,10 @@ class WaterViews(
         }
         val zoneWatering = lines.flatMap { view ->
             view.line.zoneIds.map { id ->
-                id to ZoneWatering(view.line, view.week.firstOrNull(), view.pairing.filter { it.plant.zoneId == id }, view.lastWatered, view.plan.reason == PlanReason.DUE)
+                id to ZoneWatering(view.line, view.week.firstOrNull(), view.pairing.filter { it.plant.zoneId == id }, view.lastWatered, view.plan.reason == PlanReason.DUE, view.plan.reason != PlanReason.NOTHING_TO_COUNT)
             }
         }.toMap() + byHand.associate {
-            it.zone.id to ZoneWatering(null, it.week.firstOrNull(), emptyList(), it.lastWatered, it.plan.reason == PlanReason.DUE)
+            it.zone.id to ZoneWatering(null, it.week.firstOrNull(), emptyList(), it.lastWatered, it.plan.reason == PlanReason.DUE, it.plan.reason != PlanReason.NOTHING_TO_COUNT)
         }
         WaterState(
             today = today,

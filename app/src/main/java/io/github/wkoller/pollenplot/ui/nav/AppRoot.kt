@@ -2,7 +2,6 @@ package io.github.wkoller.pollenplot.ui.nav
 
 import io.github.wkoller.pollenplot.data.CalendarKind
 import io.github.wkoller.pollenplot.data.CalendarItem
-import io.github.wkoller.pollenplot.ui.calendar.CalendarDayScreen
 import io.github.wkoller.pollenplot.ui.calendar.CalendarScreen
 import kotlinx.coroutines.flow.first
 import io.github.wkoller.pollenplot.ui.compost.CompostScreen
@@ -447,12 +446,8 @@ fun AppRoot(
                             container.water,
                             container.settingsStore,
                             onBack = back,
-                            onOpenDay = { navController.navigate(CalendarDayRoute(it.toEpochDay())) },
                             onOpenItem = openCalendarItem,
                         )
-                    }
-                    composable<CalendarDayRoute> { entry ->
-                        CalendarDayScreen(container.calendar, LocalDate.ofEpochDay(entry.toRoute<CalendarDayRoute>().epochDay), onBack = back, onOpenItem = openCalendarItem)
                     }
                     composable<CompostRoute> {
                         CompostScreen(container.compostViews, container.compost, onBack = back, onOpenBin = { navController.navigate(CompostBinRoute(it)) })

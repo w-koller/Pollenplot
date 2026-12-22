@@ -713,38 +713,28 @@ private fun TileContent(view: ZoneView, kinds: Int, hives: Int, hotels: Int, due
     // even that cannot hold it; the zone kind's icon gives up its room first.
     val large = largeText()
     Column(Modifier.fillMaxSize().padding(Spacing.s), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val inlineCounts = widthDp >= 150
         val hasCounts = hives > 0 || hotels > 0 || due > 0
         val flowers = bloomLine ?: view.inFlower.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.zone_tile_in_flower, it, it) }
         val showFlowers = heightDp >= 64 && flowers != null
-        val separateCountsRow = !inlineCounts && !showFlowers && widthDp >= 96 && heightDp >= 64 && hasCounts
+        val counts = if (hasCounts) TileCounts.of(widthDp, heightDp, showFlowers) else TileCounts.HIDDEN
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (widthDp >= 72 && !large) Icon(painterResource(view.zone.kind.icon), contentDescription = null, modifier = Modifier.size(16.dp))
             ZoneName(view.zone.name, large, Modifier.weight(1f, fill = false))
-            // On wide tiles counts sit beside the name; on narrow tiles they share the flower row or sit below it.
-            if (inlineCounts && hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
-            if (inlineCounts && hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
-            if (inlineCounts && due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
+            if (counts == TileCounts.BESIDE_NAME) ZoneCounts(hives, hotels, due)
             if (widthDp >= 56 && sun != null) Icon(painterResource(sun.icon), contentDescription = null, modifier = Modifier.size(16.dp))
         }
         if (showFlowers) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(painterResource(R.drawable.ic_local_florist), contentDescription = null, tint = PollenTheme.colors.bloom.colour, modifier = Modifier.size(14.dp))
                 Text(flowers, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (!inlineCounts && widthDp >= 96 && hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
-                if (!inlineCounts && widthDp >= 96 && hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
-                if (!inlineCounts && widthDp >= 96 && due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
+                if (counts == TileCounts.WITH_FLOWERS) ZoneCounts(hives, hotels, due)
             }
-        } else if (separateCountsRow) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                if (hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
-                if (hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
-                if (due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
-            }
+        } else if (counts == TileCounts.OWN_ROW) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) { ZoneCounts(hives, hotels, due) }
         }
         // The next watering (or a separate counts row) takes a line, so what comes after it needs that much more room.
         val watering = next?.takeIf { heightDp >= 56 }
-        val room = heightDp - (if (watering != null) WATERING_ROW_DP else 0f) - (if (separateCountsRow) WATERING_ROW_DP else 0f)
+        val room = heightDp - (if (watering != null) WATERING_ROW_DP else 0f) - (if (counts == TileCounts.OWN_ROW) WATERING_ROW_DP else 0f)
         if (watering != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(painterResource(watering.first.icon()), contentDescription = null, modifier = Modifier.size(14.dp))
@@ -804,6 +794,33 @@ private fun ZoneName(name: String, large: Boolean, modifier: Modifier = Modifier
         autoSize = if (large) TextAutoSize.StepBased(minFontSize = (style.fontSize.value / scale).sp, maxFontSize = style.fontSize, stepSize = 0.5.sp) else null,
         modifier = modifier,
     )
+}
+
+/** Where a zone's tile shows how many hives, bee hotels and jobs due it has. */
+internal enum class TileCounts {
+    BESIDE_NAME, WITH_FLOWERS, OWN_ROW, HIDDEN;
+
+    companion object {
+        /**
+         * Beside the name on a wide tile. On a narrow one they share the flowers' row or have their own, so the name
+         * keeps its room, and a tile too short for a second row has them beside the name again. Only a tile too narrow
+         * for any of this hides them, and its description still counts them.
+         */
+        fun of(widthDp: Float, heightDp: Float, flowers: Boolean): TileCounts = when {
+            widthDp < 96 -> HIDDEN
+            widthDp >= 150 || heightDp < 64 -> BESIDE_NAME
+            flowers -> WITH_FLOWERS
+            else -> OWN_ROW
+        }
+    }
+}
+
+/** A zone's hives, bee hotels and jobs due today, each with its icon and only when it has any. */
+@Composable
+private fun ZoneCounts(hives: Int, hotels: Int, due: Int) {
+    if (hives > 0) BeeHomeCount(R.drawable.ic_hive, hives)
+    if (hotels > 0) BeeHomeCount(R.drawable.ic_cottage, hotels)
+    if (due > 0) BeeHomeCount(R.drawable.ic_notifications, due)
 }
 
 @Composable

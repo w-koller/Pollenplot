@@ -1,7 +1,6 @@
 # Copy for Pollen Rhythms: the forage calendar for each group of bees, its gaps and the plants that would fill them,
 # and what is flowering.
 STRINGS = {
-    "rhythms_intro": "This shows what your garden's flowers offer each group of bees through the year.",
     "rhythms_calendar": "The year for your bees",
     "bee_group_honey": "Honey bees",
     "bee_group_stingless": "Stingless bees",

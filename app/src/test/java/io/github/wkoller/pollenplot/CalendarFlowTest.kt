@@ -1,5 +1,7 @@
 package io.github.wkoller.pollenplot
 
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onNodeWithText
 import android.graphics.Bitmap
 import androidx.compose.material3.Surface
@@ -80,6 +82,12 @@ class CalendarFlowTest {
         waitFor(hasText("October 2026"))
         // Today says how many jobs it has in words, not only with its outline.
         waitFor(hasContentDescription("Today. ", substring = true))
+        // Another day chosen is said to be so, and not only coloured.
+        compose.pressWhenShown(hasContentDescription("Thursday 29 October 2026", substring = true))
+        waitFor(hasContentDescription("Thursday 29 October 2026", substring = true) and isSelected())
+        compose.onNode(hasContentDescription("Today. ", substring = true)).assertIsNotSelected()
+        compose.pressWhenShown(hasText("Today"))
+        waitFor(hasContentDescription("Today. ", substring = true) and isSelected())
         // With a location set, the month has no footnote under it.
         compose.onNodeWithText("The weather covers the week ahead", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Please set the garden's location in Settings", substring = true).assertDoesNotExist()
