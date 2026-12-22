@@ -16,7 +16,6 @@ STRINGS = {
     "calendar_day_weather": "%1$s, %2$s to %3$s °C",
     "calendar_day_rain": "%1$d%% chance of rain",
     "calendar_day_empty": "Nothing is due on this day.",
-    "calendar_day_weather_heading": "Weather",
     "calendar_day_jobs_heading": "Jobs",
     "calendar_temp_short": "%1$s°",
 

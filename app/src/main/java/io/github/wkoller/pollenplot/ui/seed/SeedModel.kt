@@ -256,16 +256,25 @@ class SeedModel(
 
     fun toggleFound(id: String, on: Boolean) = _choices.update { it.copy(alsoFound = if (on) it.alsoFound + id else it.alsoFound - id) }
 
-    /** Ticks or clears every addable record in [review]. */
-    fun selectAll(review: SeedReview, on: Boolean) = _choices.update { chosen ->
+    /**
+     * Ticks or clears every record in [review] that can be added. A plant in doubt stays unticked for the user to look
+     * at, as it starts, unless they have named it themselves. Gives how many plants were left so.
+     */
+    fun selectAll(review: SeedReview, on: Boolean): Int {
+        val doubtful = review.plants.filterNot { SeedCheck.ticked(it.verdict, it.draft.plant.sure) }.map { it.key }.toSet()
+        _choices.update { chosen -> chosen.all(review, on, doubtful) }
+        return if (on) _choices.value.plants.values.count { !it.add } else 0
+    }
+
+    private fun SeedChoices.all(review: SeedReview, on: Boolean, doubtful: Set<String>): SeedChoices {
         val draft = review.draft
-        chosen.copy(
-            zones = chosen.zones.mapValues { (key, c) ->
+        return copy(
+            zones = zones.mapValues { (key, c) ->
                 val zone = draft.zones.firstOrNull { it.key == key }
                 val canAdd = zone == null || zone.existing == null || zone.sun != null || zone.soil != null
                 c.copy(add = on && canAdd)
             },
-            plants = chosen.plants.mapValues { (_, c) -> c.copy(add = on) },
+            plants = plants.mapValues { (key, c) -> c.copy(add = on && (c.edited || key !in doubtful)) },
             structures = if (on) draft.structures.indices.toSet() else emptySet(),
             watering = if (on) draft.watering.indices.toSet() else emptySet(),
             waterFeatures = if (on) draft.waterFeatures.indices.toSet() else emptySet(),

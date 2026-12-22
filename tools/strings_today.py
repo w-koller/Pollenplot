@@ -16,6 +16,7 @@ STRINGS = {
     "today_pots_heat": "Please water the pots in %1$s deeply today, because tomorrow is forecast to reach %2$s °C.",
     "today_hide": "Hide today's jobs",
     "today_show": "Show today's jobs",
+    "today_jobs_urgent": "%1$s, %2$d urgent",
 }
 
 PLURALS = {

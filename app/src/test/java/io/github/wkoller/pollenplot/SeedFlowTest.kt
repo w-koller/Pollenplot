@@ -212,6 +212,28 @@ class SeedFlowTest {
     }
 
     @Test
+    fun selectAllLeavesAPlantInDoubtUnticked() {
+        runBlocking {
+            container.seed.startRound(listOf(photo(1, bed()), photo(2, mulch())))
+            container.seed.lookAtWaiting()
+            // The assistant says it is not sure of a third plant, and the models have not seen it.
+            val doubted = """             "plants": [
+              {"key": "p3", "zone": "z1", "scientific": "Banksia integrifolia", "common": "Coast banksia", "quantity": 1, "sure": "low"},"""
+            container.seed.receive(ROUND_ONE.replace(""" "plants": [""", doubted))
+        }
+        show()
+        compose.openSettingsTo(hasText("Add from photos"))
+        compose.onNodeWithText("Add from photos").performClick()
+        waitFor(hasText("Add 7 records"))
+        compose.onNodeWithText("Clear all").performClick()
+        waitFor(hasText("Add 0 records"))
+        compose.onNodeWithText("Select all").performClick()
+        waitFor(hasText("1 plant is in doubt and stays unticked.", substring = true))
+        shot("seed_select_all")
+        compose.onNodeWithText("Clear all").assertExists()
+    }
+
+    @Test
     fun aSharedAnswerOpensTheReview() {
         container.seedInbox.value = ROUND_ONE
         show(open = MainActivity.OPEN_SEED)

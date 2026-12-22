@@ -1,11 +1,12 @@
 package io.github.wkoller.pollenplot.ui.components
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -34,7 +35,8 @@ fun expandedWindow(): Boolean = windowSizeClass().isWidthAtLeastBreakpoint(Windo
 
 /**
  * A side-by-side layout on expanded windows (840 dp and wider), showing [primary] on the left and [secondary] on the
- * right with a hairline divider between them. On compact and medium windows only [primary] is shown.
+ * right with a hairline divider between them. On compact and medium windows only [primary] is shown. Each pane is told
+ * its own width, so a list in it takes its margins from the pane and not from the window.
  */
 @Composable
 fun TwoPane(
@@ -48,8 +50,15 @@ fun TwoPane(
         return
     }
     Row(modifier.fillMaxSize()) {
-        Box(Modifier.weight(primaryWeight).fillMaxHeight()) { primary() }
+        Pane(Modifier.weight(primaryWeight).fillMaxHeight(), primary)
         VerticalDivider()
-        Box(Modifier.weight(1f - primaryWeight).fillMaxHeight()) { secondary() }
+        Pane(Modifier.weight(1f - primaryWeight).fillMaxHeight(), secondary)
+    }
+}
+
+@Composable
+private fun Pane(modifier: Modifier, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier) {
+        CompositionLocalProvider(LocalPaneWidth provides maxWidth, content = content)
     }
 }

@@ -1,5 +1,6 @@
 package io.github.wkoller.pollenplot.ui.calendar
 
+import androidx.compose.ui.semantics.selected
 import io.github.wkoller.pollenplot.ui.theme.Spacing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -74,7 +75,7 @@ private enum class CalendarView { MONTH, TODO }
 
 /**
  * Every reminder in one place: a month of days, each with its jobs counted and, in the week the forecast covers, its
- * weather; or a to-do list of the week's or the month's jobs. A press on a day opens it.
+ * weather; or a to-do list of the week's or the month's jobs. A press on a day shows its jobs under the month.
  */
 @Composable
 fun CalendarScreen(
@@ -82,7 +83,6 @@ fun CalendarScreen(
     water: WaterRepository,
     settings: SettingsStore,
     onBack: () -> Unit,
-    onOpenDay: (LocalDate) -> Unit,
     onOpenItem: (CalendarItem) -> Unit,
 ) {
     val today = views.today()
@@ -305,6 +305,7 @@ private fun DayCell(day: CalendarDay, inMonth: Boolean, today: LocalDate, select
             .clearAndSetSemantics {
                 contentDescription = spoken
                 role = Role.Button
+                this.selected = selected
             },
     ) {
         Column(Modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
@@ -346,38 +347,6 @@ private fun Jobs(items: List<CalendarItem>, onOpenItem: (CalendarItem) -> Unit) 
                     shapes = segment.shapes,
                     colors = segment.colors,
                 ) { Text(CalendarWords.line(resources, item)) }
-            }
-        }
-    }
-}
-
-/** One day: its weather, then its jobs by kind. */
-@Composable
-fun CalendarDayScreen(views: CalendarViews, date: LocalDate, onBack: () -> Unit, onOpenItem: (CalendarItem) -> Unit) {
-    val today = views.today()
-    val flow = remember(date) { views.days(date, date) }
-    val days by flow.collectAsStateWithLifecycle(initialValue = null)
-    DetailScaffold(title = dayTitle(date, today), onBack = onBack) { padding ->
-        val day = days?.firstOrNull() ?: return@DetailScaffold
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding)) {
-            day.weather?.let { weather ->
-                item { SectionHeading(stringResource(R.string.calendar_day_weather_heading)) }
-                item {
-                    Row(Modifier.padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                        WeatherKind.of(weather.code)?.let { Icon(painterResource(CalendarWords.weatherIcon(it)), contentDescription = null) }
-                        Column {
-                            weatherWords(weather)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                            weather.rainChanceBp?.let { Text(stringResource(R.string.calendar_day_rain, it / 100), style = MaterialTheme.typography.bodyMedium) }
-                        }
-                    }
-                }
-            }
-            if (day.items.isEmpty()) {
-                item { Text(stringResource(R.string.calendar_day_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(Spacing.l)) }
-            }
-            day.items.groupBy { it.kind }.forEach { (kind, items) ->
-                item(key = kind.name) { SectionHeading(stringResource(CalendarWords.kindLabel(kind))) }
-                item(key = kind.name + "-jobs") { Jobs(items, onOpenItem) }
             }
         }
     }

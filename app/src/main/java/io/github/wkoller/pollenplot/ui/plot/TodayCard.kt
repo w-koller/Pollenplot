@@ -93,7 +93,7 @@ fun TodayCard(
     var collapsed by rememberSaveable { mutableStateOf(false) }
     val checks = state.items.filterIsInstance<TodayItem.HiveCheck>().groupBy { it.hive }
     val jobCount = checks.size + state.items.count { it !is TodayItem.HiveCheck } + (if (state.reviews > 0) 1 else 0) + (if (state.weeds > 0) 1 else 0)
-    val hasUrgent = state.items.any { (it is TodayItem.HiveCheck && it.overdue) || it is TodayItem.HotDay || it is TodayItem.PotsBeforeHeat }
+    val urgent = checks.values.count { due -> due.any { it.overdue } } + state.items.count { it is TodayItem.HotDay || it is TodayItem.PotsBeforeHeat }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -118,10 +118,13 @@ fun TodayCard(
                     modifier = Modifier.semantics { heading() },
                 )
                 if (collapsed) {
+                    val jobs = pluralStringResource(R.plurals.today_jobs, jobCount, jobCount)
+                    val colour = if (urgent > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    if (urgent > 0) Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colour, modifier = Modifier.size(IconSize.small))
                     Text(
-                        pluralStringResource(R.plurals.today_jobs, jobCount, jobCount),
+                        if (urgent > 0) stringResource(R.string.today_jobs_urgent, jobs, urgent) else jobs,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colour,
                         modifier = Modifier.weight(1f),
                     )
                 } else {

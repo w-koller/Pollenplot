@@ -28,6 +28,22 @@
   - Answers show bold words and lists, scroll as they are written, and can be selected to copy.
   - Stop works while Gemma 4 is still loading, and a phone whose graphics chip cannot run it uses the main processor
     instead.
+- Everyday jobs take fewer presses, and the screens you use most have been tidied.
+  - A plant's page has one add button for recording flowers, a harvest, a problem, pruning or pot care. How to grow it
+    comes sooner, and its zone and the companions you grow open when pressed.
+  - "I watered today" is on a zone's page too. On the Water tab, what is due comes first, and a bar shows how much of the
+    soil's water has been used.
+  - The Today card can be folded away to show more of the Plot, and "Add from photos" is offered on an empty Plot and in
+    its More menu.
+  - Pressing a day in the Calendar shows its jobs and weather under the month, and Today brings you back.
+  - Photos you review take less room, so the first suggestion is in sight, and open full screen when pressed.
+  - The review in "Add from photos" shows zones and plants first, and can select or clear everything at once. A plant in
+    doubt stays unticked for you to check.
+  - Search can be cleared with one press, and lists your zones or plants before you type. The Wildlife tab can show one
+    group of animals, and a plant in the Rhythms tab's year opens its page.
+  - Ask can start a new conversation.
+  - On a tablet, the Plot's list shows the zone you press beside it.
+  - The phone gives a short buzz when you record a watering, confirm a find or resolve a problem.
 
 ## 1.0.0
 

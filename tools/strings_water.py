@@ -92,8 +92,6 @@ STRINGS = {
     "water_delete_title": "Delete this line?",
     "water_delete_body": "This removes the line and the waterings recorded for it.",
     "water_settings": "Watering settings",
-    "water_settings_show": "Show watering settings",
-    "water_settings_hide": "Hide watering settings",
 }
 
 PLURALS = {
