@@ -6,14 +6,13 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import java.io.File
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /**
  * Downloads a file once and checks it against its published SHA-256, so a third-party model can be used without
- * committing it to the repository.
+ * committing it to the repository. A server that is busy is asked again (see [PatientDownload]).
  */
 abstract class VerifiedDownloadTask : DefaultTask() {
     @get:Input abstract val url: Property<String>
@@ -27,7 +26,7 @@ abstract class VerifiedDownloadTask : DefaultTask() {
         if (target.isFile && sha256Of(target) == sha256.get()) return
         target.parentFile.mkdirs()
         val partial = File(target.path + ".part")
-        URI(url.get()).toURL().openStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+        PatientDownload(onRetry = { logger.lifecycle(it) }).fetch(url.get(), partial)
         val actual = sha256Of(partial)
         if (actual != sha256.get()) {
             partial.delete()

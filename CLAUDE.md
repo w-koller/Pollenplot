@@ -49,10 +49,12 @@ Free disk space is short on this machine, so model exports and evaluations run i
 are never downloaded here.
 
 CI (`.github/workflows/android.yml`) runs the same tasks on pushes to `main`, on tags and on pull requests (a feature
-branch is tested through its pull request, so each commit runs once), checks that `strings.xml` matches `tools/strings_*.py`, and
-uploads the debug APK, reports and screenshots. It caches Robolectric's Android jar and fetches it with retries,
-because Robolectric's own download has no retry; its version in the workflow changes with Robolectric or the tests'
-SDK. It builds a signed release APK when the `KEYSTORE_BASE64`,
+branch is tested through its pull request, so each commit runs once), but not when only `docs/` or `README.md`
+changed. It checks that `strings.xml` matches `tools/strings_*.py`, and uploads the debug APK, reports and
+screenshots. It caches Robolectric's Android jar and fetches it with retries,
+because Robolectric's own download has no retry. It also caches the model archives the build downloads, and
+`PatientDownload` in `buildSrc` (tested by `:buildSrc:test`) asks a busy server again. Robolectric's
+version in the workflow changes with Robolectric or the tests' SDK. It builds a signed release APK when the `KEYSTORE_BASE64`,
 `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets are set (the build reads them as `PP_*` environment
 variables). A `v*` tag that matches `versionName` publishes the APK and its checksum as a GitHub Release, with the
 notes from the section of `CHANGELOG.md` headed exactly `## <version>`. A version with a suffix, such as `1.0.0-rc.1`,
