@@ -12,6 +12,7 @@
     <string name="ask_stop">Stop</string>
     <string name="ask_loading">Loading Gemma 4.</string>
     <string name="ask_failed">Gemma 4 couldn\'t answer this time. Please try again.</string>
+    <string name="ask_stopped">You stopped this answer before it started.</string>
     <string name="ask_not_ready_title">Gemma 4 isn\'t on this phone yet.</string>
     <string name="ask_not_ready_body">Please download it in Settings › Models to ask questions. It answers on your phone, and nothing you ask leaves it.</string>
     <string name="ask_open_models">Open Settings › Models</string>
@@ -2454,6 +2455,10 @@
     <plurals name="ask_reading_sightings">
         <item quantity="one">%d sighting</item>
         <item quantity="other">%d sightings</item>
+    </plurals>
+    <plurals name="ask_reading_others">
+        <item quantity="one">%d other record</item>
+        <item quantity="other">%d other records</item>
     </plurals>
     <plurals name="backup_zones">
         <item quantity="one">%d zone</item>

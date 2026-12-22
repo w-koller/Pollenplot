@@ -1,5 +1,9 @@
 package io.github.wkoller.pollenplot.data
 
+import java.util.Locale
+import java.time.format.DateTimeFormatter
+import io.github.wkoller.pollenplot.domain.garden.PotTaskKind
+import io.github.wkoller.pollenplot.domain.bees.honey.HiveTaskKind
 import io.github.wkoller.pollenplot.data.kb.KnowledgeRepository
 import io.github.wkoller.pollenplot.data.prefs.SettingsStore
 import io.github.wkoller.pollenplot.domain.assistant.GardenPulse
@@ -33,9 +37,49 @@ class AskViews(
     private val bees: BeeRepository,
     private val natives: NativeBeeRepository,
     private val problems: ProblemViews,
+    private val problemRecords: ProblemRepository,
+    private val beeViews: BeeViews,
+    private val today: TodayViews,
     private val settings: SettingsStore,
     private val clock: Clock,
 ) {
+    /**
+     * What the search index does not say about the honey bee hives and the plant problems, by record: when each hive was
+     * last inspected and what it is due for, and when each problem was seen.
+     */
+    suspend fun details(): Map<String, String> {
+        val hives = beeViews.hives.first().associate { view ->
+            val inspected = view.lastInspection?.let { "Last inspected ${DAY.format(it)}" } ?: "Not inspected yet"
+            view.hive.id to (listOf(inspected) + view.tasks.map { "${check(it.kind)} due ${DAY.format(it.due)}" }).joinToString(". ")
+        }
+        val seen = problemRecords.problems.first().associate { problem ->
+            problem.id to "Seen ${DAY.format(problem.observedOn)}" + problem.resolvedOn?.let { ", resolved ${DAY.format(it)}" }.orEmpty()
+        }
+        return hives + seen
+    }
+
+    /** The Today card's jobs in a few words each, for the model. Follow-ups and hot days have lines of their own. */
+    private suspend fun jobs(): List<String> = today.state.first().items.mapNotNull { job ->
+        when (job) {
+            is TodayItem.Watering -> "water ${job.name}" + (job.minutes?.let { " for $it minutes" } ?: ", about ${job.litres} L in all")
+            is TodayItem.HiveCheck -> "${check(job.kind)} of ${job.hive}" + if (job.overdue) " (overdue)" else ""
+            is TodayItem.CleanHotel -> "clean out the bee hotel ${job.hotel}"
+            is TodayItem.PotsBeforeHeat -> "water the pots in ${job.zones.joinToString(", ")} deeply before tomorrow's heat"
+            is TodayItem.PotCare -> if (job.kind == PotTaskKind.FLUSH) "flush the pot of ${job.plant}" else "see whether ${job.plant} needs repotting"
+            is TodayItem.Feed -> "feed ${job.plants.joinToString(", ")} in ${job.zone}"
+            is TodayItem.Prune -> "prune ${job.plant}"
+            is TodayItem.Compost -> if (job.turn) "turn the compost in ${job.bin}" else "see whether the compost in ${job.bin} is ready"
+            is TodayItem.Conditioner -> "give the garden a soil conditioner before the heat"
+            is TodayItem.HotDay, is TodayItem.ProblemFollowUp -> null
+        }
+    }
+
+    private fun check(kind: HiveTaskKind): String = when (kind) {
+        HiveTaskKind.INSPECT -> "inspection"
+        HiveTaskKind.BROOD_CHECK -> "brood check"
+        HiveTaskKind.MITE_CHECK -> "mite check"
+    }
+
     suspend fun current(): GardenPulse {
         val today = LocalDate.now(clock)
         val current = settings.current()
@@ -92,10 +136,13 @@ class AskViews(
             followUps = followUps,
             honeyHives = honey,
             stinglessHives = stingless,
+            jobs = jobs(),
         )
     }
 
     private companion object {
+        val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
+
         /** How lately an animal new this year must have been seen to be a new visitor, as Pollen Rhythms' visits. */
         const val RECENT_DAYS = 30L
         const val WEEK = 6L

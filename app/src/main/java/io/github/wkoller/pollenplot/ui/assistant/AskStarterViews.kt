@@ -218,6 +218,7 @@ fun ReadingLine(reply: AssistantReply.Reading, about: String?) {
         reply.plants.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ask_reading_plants, it, it) },
         reply.zones.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ask_reading_zones, it, it) },
         reply.sightings.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ask_reading_sightings, it, it) },
+        reply.others.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ask_reading_others, it, it) },
     )
     val text = when {
         about != null -> about

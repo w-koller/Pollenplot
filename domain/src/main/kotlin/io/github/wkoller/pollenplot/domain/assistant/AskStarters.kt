@@ -134,6 +134,7 @@ object AskFollowUps {
                 RecordKind.PLANT -> listOf(Starter(StarterKind.PLANT_BEES, listOf(record.title), pin), Starter(StarterKind.PLANT_FLOWERING, listOf(record.title), pin))
                 RecordKind.ZONE -> listOf(Starter(StarterKind.ZONE_BEES, listOf(record.title), pin))
                 RecordKind.SIGHTING -> listOf(Starter(StarterKind.ANIMAL_NEEDS, listOf(record.title), pin))
+                else -> emptyList()
             }
         }
         // One question for each record first, so the follow-ups cover what the answer was about.

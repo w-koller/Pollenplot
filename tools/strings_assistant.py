@@ -14,6 +14,7 @@ STRINGS = {
     "ask_stop": "Stop",
     "ask_loading": "Loading Gemma 4.",
     "ask_failed": "Gemma 4 couldn't answer this time. Please try again.",
+    "ask_stopped": "You stopped this answer before it started.",
     "ask_not_ready_title": "Gemma 4 isn't on this phone yet.",
     "ask_not_ready_body": "Please download it in Settings › Models to ask questions. It answers on your phone, and "
     "nothing you ask leaves it.",
@@ -110,4 +111,5 @@ PLURALS = {
     "ask_reading_plants": {"one": "%d plant", "other": "%d plants"},
     "ask_reading_zones": {"one": "%d zone", "other": "%d zones"},
     "ask_reading_sightings": {"one": "%d sighting", "other": "%d sightings"},
+    "ask_reading_others": {"one": "%d other record", "other": "%d other records"},
 }

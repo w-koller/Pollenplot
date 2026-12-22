@@ -20,6 +20,14 @@
   - The numbers in those answers are buttons that open your phone's dialler.
   - More ways of giving an amount of a chemical are caught, such as "a 2% solution", "one teaspoon" and "1:100".
   - Care that Gemma 4 drafts never says a plant is not toxic to pets, or how much of a chemical to use.
+- Ask your garden now knows the whole garden.
+  - It finds your bee hives, bee hotels, plant problems, compost bins, water features and wishlist, and an answer links to
+    them. It knows when each animal was seen, when a hive was last inspected and when a problem was seen.
+  - It knows the jobs on the Today card, so you can ask what to do this weekend.
+  - "When does it flower?" is about the plant the last answer was about.
+  - Answers show bold words and lists, scroll as they are written, and can be selected to copy.
+  - Stop works while Gemma 4 is still loading, and a phone whose graphics chip cannot run it uses the main processor
+    instead.
 
 ## 1.0.0
 

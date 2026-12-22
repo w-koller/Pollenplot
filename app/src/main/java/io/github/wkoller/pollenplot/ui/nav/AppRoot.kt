@@ -740,6 +740,13 @@ fun AppRoot(
                                     RecordKind.PLANT -> navController.navigate(PlantRoute(record.id))
                                     RecordKind.ZONE -> navController.navigate(ZoneRoute(record.id))
                                     RecordKind.SIGHTING -> navController.navigate(SightingRoute(record.id))
+                                    RecordKind.HIVE -> navController.navigate(HiveRoute(record.id))
+                                    RecordKind.NATIVE_HIVE -> navController.navigate(NativeHiveRoute(record.id))
+                                    RecordKind.HOTEL -> navController.navigate(HotelRoute(record.id))
+                                    RecordKind.WISH -> navController.navigate(WishRoute(record.id))
+                                    RecordKind.PROBLEM -> navController.navigate(ProblemRoute(record.id))
+                                    RecordKind.WATER_FEATURE -> navController.navigate(WaterFeatureRoute(featureId = record.id))
+                                    RecordKind.COMPOST_BIN -> navController.navigate(CompostBinRoute(record.id))
                                 }
                             },
                             pulse = container.askViews::current,

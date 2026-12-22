@@ -1,5 +1,9 @@
 package io.github.wkoller.pollenplot.ai
 
+import java.util.Locale
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import kotlinx.coroutines.flow.catch
 import io.github.wkoller.pollenplot.domain.assistant.GardenPulse
 import android.content.Context
 import android.graphics.Bitmap
@@ -38,9 +42,10 @@ import java.io.File
 sealed interface AssistantReply {
     /**
      * The garden's records are being read before the model answers: how many plants, zones and sightings the question
-     * seemed to be about, all none for a question about one plant or animal, or before they have been found.
+     * seemed to be about, and how many [others], such as hives and problems. All are none for a question about one
+     * plant or animal, or before they have been found.
      */
-    data class Reading(val plants: Int = 0, val zones: Int = 0, val sightings: Int = 0) : AssistantReply
+    data class Reading(val plants: Int = 0, val zones: Int = 0, val sightings: Int = 0, val others: Int = 0) : AssistantReply
 
     /** Gemma 4 is being loaded, which takes a few seconds the first time. */
     data object Loading : AssistantReply
@@ -60,6 +65,9 @@ sealed interface AssistantReply {
     data object NotReady : AssistantReply
 
     data object Failed : AssistantReply
+
+    /** The user stopped it before it had said anything. */
+    data object Stopped : AssistantReply
 }
 
 /** What a question is about: one plant in the garden, one kind of animal, or the whole garden. */
@@ -121,11 +129,17 @@ class GardenAssistant(
     private val settings: SettingsStore,
     /** What the garden is doing now, which a question about the garden is told along with its summary. */
     private val pulse: (suspend () -> GardenPulse)? = null,
+    /** What the search index does not say about some records, such as when a hive was last inspected, by record. */
+    private val details: (suspend () -> Map<String, String>)? = null,
     /** Keeps a failure in the problem report, so a model that will not load on someone's phone can be looked into. */
     private val onError: (Throwable) -> Unit = {},
 ) : Assistant {
     @Volatile
     private var current: Conversation? = null
+
+    /** The user stopped the answer being written, so what the model says about being stopped is not a failure. */
+    @Volatile
+    private var stopped = false
 
     override val ready: Boolean get() = model.ready
 
@@ -139,12 +153,15 @@ class GardenAssistant(
             send(AssistantReply.NotReady)
             return@channelFlow
         }
-        val prepared = prepare(subject, question, weedStatus, about)
-        send(AssistantReply.Reading(prepared.records.count { it.kind == RecordKind.PLANT }, prepared.records.count { it.kind == RecordKind.ZONE }, prepared.records.count { it.kind == RecordKind.SIGHTING }))
+        stopped = false
+        val prepared = prepare(subject, question, weedStatus, about, previous)
+        val kinds = prepared.records.groupingBy { it.kind }.eachCount()
+        val (plants, zones, sightings) = listOf(RecordKind.PLANT, RecordKind.ZONE, RecordKind.SIGHTING).map { kinds[it] ?: 0 }
+        send(AssistantReply.Reading(plants, zones, sightings, prepared.records.size - plants - zones - sightings))
         if (!model.isLoaded) send(AssistantReply.Loading)
         try {
             model.withEngine { engine ->
-                val earlier = history.takeLast(MAX_HISTORY).flatMap { (q, a) -> listOf(Message.user(q), Message.model(a)) }
+                val earlier = GardenPrompts.history(history.takeLast(MAX_HISTORY), prepared.prompt.length).flatMap { (q, a) -> listOf(Message.user(q), Message.model(a)) }
                 val conversation = engine.createConversation(
                     ConversationConfig(Contents.of(GardenPrompts.SYSTEM), earlier, emptyList(), SamplerConfig(TOP_K, TOP_P, TEMPERATURE, 0)),
                 )
@@ -154,6 +171,7 @@ class GardenAssistant(
                     var text = ""
                     var unsafe = false
                     conversation.sendMessageAsync(Contents.of(contents))
+                        .catch { error -> if (!stopped || text.isEmpty()) throw error }
                         .takeWhile { !unsafe }
                         .collect { message ->
                             val chunk = message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
@@ -207,13 +225,14 @@ class GardenAssistant(
     }
 
     override fun stop() {
+        stopped = true
         current?.cancelProcess()
     }
 
     /** What the model is sent for a question: the prompt with its facts, a photo when there is one, and the records it may cite. */
     private class Prepared(val prompt: String, val image: ByteArray?, val records: List<CitedRecord> = emptyList())
 
-    private suspend fun prepare(subject: AskSubject, question: String, weedStatus: String?, about: List<String>): Prepared = when (subject) {
+    private suspend fun prepare(subject: AskSubject, question: String, weedStatus: String?, about: List<String>, previous: String?): Prepared = when (subject) {
         is AskSubject.Plant -> {
             val view = views.plant(subject.id).first()
             val facts = if (view == null) emptyList() else AssistantFacts.plant(view.title, view.species, view.care?.care, view.zoneName, view.plant.quantity, weedStatus, views.locality.first().hemisphere, view.care?.corrected.orEmpty())
@@ -228,7 +247,7 @@ class GardenAssistant(
             Prepared(GardenPrompts.about(facts, question), seen.firstNotNullOfOrNull { it.sighting.thumbnail }?.let { photo(it) })
         }
         AskSubject.Garden -> {
-            val records = records(question, about)
+            val records = records(question, about, previous)
             Prepared(GardenPrompts.garden(summary(), records, question, facts(about)), null, records)
         }
     }
@@ -254,21 +273,41 @@ class GardenAssistant(
 
     /**
      * The records a question about the garden is most likely about: those that match most of its words, then those
-     * close to it in meaning when the text model is on the phone.
+     * close to it in meaning when the text model is on the phone, which always have a few places. A question that leans
+     * on the [previous] one, such as "When does it flower?", is searched by that one's words too.
      */
-    internal suspend fun records(question: String, about: List<String> = emptyList()): List<CitedRecord> {
+    internal suspend fun records(question: String, about: List<String> = emptyList(), previous: String? = null): List<CitedRecord> {
+        val asked = if (previous != null && GardenPrompts.refersBack(question)) "$previous $question" else question
         // The records a question offered by the app is about come first, whatever its words match.
         val pinned = garden.searchHits(about)
         val counts = linkedMapOf<String, Pair<SearchHit, Int>>()
-        for (word in GardenPrompts.searchWords(question)) {
+        for (word in GardenPrompts.searchWords(asked)) {
             garden.search(word, PER_WORD).forEach { hit -> counts[hit.recordId] = hit to ((counts[hit.recordId]?.second ?: 0) + 1) }
         }
         val byWords = pinned + counts.values.sortedByDescending { it.second }.map { it.first }.filter { hit -> pinned.none { it.recordId == hit.recordId } }.take(MAX_RECORDS)
-        val related = runCatching { meaning.related(question, byWords.map { it.recordId }.toSet()) }.getOrDefault(emptyList())
-        return (byWords + related).take(MAX_RECORDS).mapNotNull { hit ->
+        val related = runCatching { meaning.related(asked, byWords.map { it.recordId }.toSet()) }.getOrDefault(emptyList())
+        val chosen = byWords.take(MAX_RECORDS - related.size) + related
+        val known = if (chosen.isEmpty()) emptyMap() else known()
+        return chosen.mapNotNull { hit ->
             val kind = RecordKind.entries.firstOrNull { it.name == hit.kind } ?: return@mapNotNull null
-            CitedRecord(hit.recordId, kind, hit.title, "${kind.name.lowercase().replaceFirstChar(Char::uppercaseChar)}: ${hit.title}. ${hit.body}")
+            val words = kind.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercaseChar)
+            // What is known of it comes before its notes, which may be long and are cut first.
+            CitedRecord(hit.recordId, kind, hit.title, listOfNotNull("$words: ${hit.title}", known[hit.recordId], hit.body).joinToString(". "))
         }
+    }
+
+    /** When each animal was seen, and what [details] says of other records. The answer goes on without what cannot be read. */
+    private suspend fun known(): Map<String, String> {
+        val seen = views.sightings.first().associate { it.sighting.id to "Seen ${DAY.format(it.sighting.seenAt.atZone(ZoneId.systemDefault()))}" }
+        val other = try {
+            details?.invoke()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            onError(error)
+            null
+        }
+        return seen + other.orEmpty()
     }
 
     /** The zones, how many plants grow in each, how many sightings there are, and what the garden is doing now. */
@@ -298,6 +337,7 @@ class GardenAssistant(
     }
 
     private companion object {
+        val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
         const val MAX_HISTORY = 4
         const val MAX_RECORDS = 8
         const val PER_WORD = 20

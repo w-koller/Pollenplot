@@ -1,5 +1,14 @@
 package io.github.wkoller.pollenplot.ui.assistant
 
+import io.github.wkoller.pollenplot.domain.assistant.AnswerText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.gestures.scrollBy
 import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.mutableIntStateOf
 import io.github.wkoller.pollenplot.domain.assistant.GardenAssistantGuard
@@ -133,6 +142,15 @@ fun AskScreen(
     }
     val list = rememberLazyListState()
     LaunchedEffect(exchanges.size) { if (exchanges.isNotEmpty()) list.animateScrollToItem(exchanges.size) }
+    // The list follows an answer as it grows, until the reader scrolls away, and again once they come back to its end.
+    var following by remember { mutableStateOf(true) }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(exchanges.size) { following = true }
+    LaunchedEffect(dragged, list.isScrollInProgress) {
+        if (dragged) following = false else if (!list.isScrollInProgress && !list.canScrollForward) following = true
+    }
+    val growing = (exchanges.lastOrNull()?.reply as? AssistantReply.Streaming)?.text?.length ?: 0
+    LaunchedEffect(growing) { if (growing > 0 && following) list.scrollBy(TO_THE_END) }
     val send = {
         if (question.isNotBlank() && !busy) {
             model.ask(question, weedStatus)
@@ -231,9 +249,9 @@ private fun Reply(reply: AssistantReply, state: AuState?, readingAbout: String?,
             PollenLoadingIndicator(Modifier.size(32.dp))
             Text(stringResource(R.string.ask_loading), style = MaterialTheme.typography.bodyMedium)
         }
-        is AssistantReply.Streaming -> Text(reply.text, style = MaterialTheme.typography.bodyLarge)
+        is AssistantReply.Streaming -> Answer(reply.text)
         is AssistantReply.Done -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Text(reply.text, style = MaterialTheme.typography.bodyLarge)
+            SelectionContainer { Answer(reply.text) }
             Text(stringResource(R.string.ask_written_by), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (reply.cited.isNotEmpty()) {
                 Text(stringResource(R.string.ask_sources), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
@@ -250,9 +268,26 @@ private fun Reply(reply: AssistantReply, state: AuState?, readingAbout: String?,
         }
         is AssistantReply.Fixed -> FixedAnswer(reply.kind, state)
         AssistantReply.NotReady -> NotReady(onOpenModels)
+        AssistantReply.Stopped -> Text(stringResource(R.string.ask_stopped), style = MaterialTheme.typography.bodyLarge)
         AssistantReply.Failed -> Text(stringResource(R.string.ask_failed), style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+/** The model's words, with its bold, italic and bullets shown as such. */
+@Composable
+private fun Answer(text: String) {
+    val styled = remember(text) {
+        buildAnnotatedString {
+            AnswerText.runs(text).forEach { run ->
+                withStyle(SpanStyle(fontWeight = if (run.bold) FontWeight.Bold else null, fontStyle = if (run.italic) FontStyle.Italic else null)) { append(run.text) }
+            }
+        }
+    }
+    Text(styled, style = MaterialTheme.typography.bodyLarge)
+}
+
+/** Further than any answer is long, so scrolling by it stops at the list's end. */
+private const val TO_THE_END = 100_000f
 
 /** Pollenplot's own answer to a question the model is kept away from, with the number to call. */
 @Composable
@@ -351,4 +386,11 @@ private val RecordKind.icon: Int
         RecordKind.PLANT -> R.drawable.ic_potted_plant
         RecordKind.ZONE -> R.drawable.ic_yard
         RecordKind.SIGHTING -> R.drawable.ic_raven
+        RecordKind.HIVE -> R.drawable.ic_hive
+        RecordKind.NATIVE_HIVE -> R.drawable.ic_emoji_nature
+        RecordKind.HOTEL -> R.drawable.ic_cottage
+        RecordKind.WISH -> R.drawable.ic_bookmark
+        RecordKind.PROBLEM -> R.drawable.ic_bug_report
+        RecordKind.WATER_FEATURE -> R.drawable.ic_water_drop
+        RecordKind.COMPOST_BIN -> R.drawable.ic_compost
     }
