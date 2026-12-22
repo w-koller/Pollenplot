@@ -110,7 +110,7 @@ class FakeAssistant(
 
     override val ready: Boolean = true
 
-    override fun ask(subject: AskSubject, question: String, history: List<Pair<String, String>>, weedStatus: String?, about: List<String>): Flow<AssistantReply> = flow {
+    override fun ask(subject: AskSubject, question: String, history: List<Pair<String, String>>, weedStatus: String?, about: List<String>, previous: String?): Flow<AssistantReply> = flow {
         asked += question to weedStatus
         this@FakeAssistant.about += about
         emit(reading)

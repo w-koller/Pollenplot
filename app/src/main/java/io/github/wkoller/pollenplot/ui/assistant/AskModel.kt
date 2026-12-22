@@ -31,11 +31,12 @@ class AskModel(private val assistant: Assistant, val subject: AskSubject) : View
         val text = question.trim()
         if (text.isEmpty() || busy) return
         val history = _exchanges.value.mapNotNull { e -> (e.reply as? AssistantReply.Done)?.let { e.question to it.text } }
+        val previous = _exchanges.value.lastOrNull()?.question
         // It starts by reading the garden, so the line under the question never goes from loading to reading and back.
         _exchanges.update { it + Exchange(text, AssistantReply.Reading()) }
         val index = _exchanges.value.lastIndex
         job = viewModelScope.launch {
-            assistant.ask(subject, text, history, weedStatus, about).collect { reply ->
+            assistant.ask(subject, text, history, weedStatus, about, previous).collect { reply ->
                 _exchanges.update { list -> list.mapIndexed { i, e -> if (i == index) e.copy(reply = reply) else e } }
             }
         }

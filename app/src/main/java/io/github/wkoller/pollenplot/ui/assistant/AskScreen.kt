@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -292,6 +293,22 @@ private fun FixedAnswer(kind: QuestionKind, state: AuState?) {
                 }
                 else -> Text(stringResource(kind.answer), style = MaterialTheme.typography.bodyLarge)
             }
+            // The dialler opens with the number filled in, and the user presses call there.
+            kind.phones.forEach { (label, number) ->
+                val open = { uri.openUri("tel:" + number.replace(" ", "")) }
+                val content: @Composable () -> Unit = {
+                    Icon(painterResource(R.drawable.ic_call), contentDescription = null, modifier = Modifier.padding(end = Spacing.s).size(IconSize.small))
+                    Text(stringResource(label, number))
+                }
+                if (urgent) {
+                    Button(
+                        onClick = open,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                    ) { content() }
+                } else {
+                    OutlinedButton(onClick = open) { content() }
+                }
+            }
         }
     }
 }
@@ -318,6 +335,15 @@ private val QuestionKind.answer: Int
         QuestionKind.HANDLING -> R.string.fixed_handling
         QuestionKind.INJURED_WILDLIFE -> R.string.fixed_wildlife_no_state
         QuestionKind.GENERAL -> R.string.ask_failed
+    }
+
+/** The numbers each of those answers names, with the words for the button that opens the dialler on it. */
+private val QuestionKind.phones: List<Pair<Int, String>>
+    get() = when (this) {
+        QuestionKind.BITE_OR_STING -> listOf(R.string.fixed_call_emergency to "000", R.string.fixed_call_poisons to "13 11 26")
+        QuestionKind.POISONING -> listOf(R.string.fixed_call_poisons to "13 11 26", R.string.fixed_call_emergency to "000")
+        QuestionKind.BEE_OR_EXOTIC_PEST -> listOf(R.string.fixed_call_pests to "1800 084 881")
+        else -> emptyList()
     }
 
 private val RecordKind.icon: Int

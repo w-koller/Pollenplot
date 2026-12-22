@@ -45,12 +45,22 @@ data class DraftedCare(
 
     val floweringMonths: MonthSet get() = MonthSet.of(flowering.map { Month.of(it) })
 
+    /**
+     * The draft without what a guess must not say: that a plant is not toxic to pets, which reads as a promise, and a
+     * note that gives an amount of a chemical or touches on anything else Pollenplot answers itself.
+     */
+    private fun checked(): DraftedCare = copy(
+        toxicToPets = toxicToPets.takeUnless { it == Toxicity.NONE },
+        note = note?.takeUnless { GardenAssistantGuard.answerGivesAmount(it) || GardenAssistantGuard.classify(it) != QuestionKind.GENERAL },
+    )
+
     fun toJson(): String = json.encodeToString(this)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        fun fromJson(text: String): DraftedCare = json.decodeFromString(serializer(), text)
+        /** A stored draft, checked again because the checks may have grown since it was written. */
+        fun fromJson(text: String): DraftedCare = json.decodeFromString(serializer(), text).checked()
 
         /** What Gemma 4 is asked for a plant, by its scientific name and common name. */
         fun prompt(name: String): String = """
@@ -85,7 +95,7 @@ data class DraftedCare(
                 nativeToAustralia = (obj["native_to_australia"] as? JsonPrimitive)?.booleanOrNull,
                 toxicToPets = obj.word("toxic_to_pets")?.let { word -> Toxicity.entries.firstOrNull { it.name == word } },
                 note = (obj["note"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_NOTE },
-            )
+            ).checked()
             return draft.takeUnless { it.isEmpty }
         }
 
