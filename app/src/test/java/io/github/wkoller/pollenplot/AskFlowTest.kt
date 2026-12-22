@@ -56,6 +56,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -91,6 +92,10 @@ class AskFlowTest {
         waitFor(hasText("13 11 26", substring = true))
         compose.onNodeWithText("Pollenplot's own answer").assertExists()
         shot("ask_poisoning")
+        compose.onNodeWithText("Call 000").assertExists()
+        compose.onNodeWithText("Call Poisons Information on 13 11 26").performClick()
+        val dialled = shadowOf(app).nextStartedActivity
+        assertEquals("The dialler opens with the number filled in", "tel:131126", dialled.dataString)
         ask("Can I eat the berries?")
         waitFor(hasText("Please never eat a plant", substring = true))
     }

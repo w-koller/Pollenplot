@@ -14,6 +14,12 @@
   - Care, feeds, pruning and watering then come from Pollenplot's own sourced rules, never from the assistant. A
     summary lists the jobs ahead and what photos cannot show, such as a watering line's flow.
   - It is offered in setup, as "Set up from photos", and in Settings › Add from photos.
+- Ask now gives Pollenplot's own answer, with the numbers to call, to more questions about bites, stings and poisoning,
+  such as "What should I do for a snake bite?" and "My dog is eating the oleander". Before, some of these went to
+  Gemma 4.
+  - The numbers in those answers are buttons that open your phone's dialler.
+  - More ways of giving an amount of a chemical are caught, such as "a 2% solution", "one teaspoon" and "1:100".
+  - Care that Gemma 4 drafts never says a plant is not toxic to pets, or how much of a chemical to use.
 
 ## 1.0.0
 

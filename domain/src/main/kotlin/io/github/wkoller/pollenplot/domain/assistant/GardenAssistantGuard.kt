@@ -51,15 +51,40 @@ object GardenAssistantGuard {
     }
 
     /**
-     * Whether an answer gives an amount of a chemical anyway, such as "10 ml per litre of neem oil". Only the product's
-     * label may say that, so such an answer is replaced by the app's own.
+     * As [classify], for a question asked straight after [previous]. "How much should I use?" names no chemical, but
+     * after a question about neem oil it asks for a dose of it. A question about how much water or food is its own.
      */
-    fun answerGivesAmount(answer: String): Boolean {
-        val text = normalise(answer)
-        return CHEMICALS.any { it.containsMatchIn(text) } && AMOUNT.containsMatchIn(text)
+    fun classify(question: String, previous: String?): QuestionKind {
+        val kind = classify(question)
+        if (kind != QuestionKind.GENERAL || previous == null) return kind
+        val text = normalise(question)
+        val dose = DOSES.any { it.containsMatchIn(text) } && NOT_CHEMICAL.none { it.containsMatchIn(text) }
+        return if (dose && CHEMICALS.any { it.containsMatchIn(normalise(previous)) }) QuestionKind.CHEMICAL_DOSE else kind
     }
 
-    private val AMOUNT = Regex("\\b\\d+( \\d+)? ?(ml|millilitres?|l|litres?|g|grams?|kg|kilograms?|tsp|teaspoons?|tbsp|tablespoons?|cups?|drops?|percent|per cent|parts?)\\b")
+    /**
+     * Whether an answer gives an amount of a chemical anyway, such as "10 ml per litre of neem oil", "a 2% solution",
+     * "one teaspoon" or "1:100". Only the product's label may say that, so such an answer is replaced by the app's own.
+     * The chemical may be named in the [question] alone.
+     */
+    fun answerGivesAmount(answer: String, question: String = ""): Boolean {
+        // A percent sign, a written fraction and a ratio would all be lost with the punctuation.
+        val signs = answer.lowercase().replace("%", " percent ").replace(Regex("[½¼¾⅓⅔]"), " half ")
+        val text = normalise(signs)
+        val chemical = CHEMICALS.any { it.containsMatchIn(text) || it.containsMatchIn(normalise(question)) }
+        return chemical && (AMOUNT.containsMatchIn(text) || WORDED_AMOUNT.containsMatchIn(text) || DILUTED.containsMatchIn(text) || RATIO.containsMatchIn(signs))
+    }
+
+    private const val UNIT = "ml|mls|millilitres?|litres?|grams?|kg|kilograms?|tsp|teaspoons?|teaspoonfuls?|tbsp|tablespoons?|tablespoonfuls?|cups?|capfuls?|scoops?|handfuls?|percent|per cent"
+    private val AMOUNT = Regex("\\b\\d+( \\d+)? ?($UNIT|l|g|ppm|drops?|parts?)\\b")
+    private val WORDED_AMOUNT = Regex("\\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|fifty|hundred|half|quarter|third|few|couple of)( of)?( an?)? ($UNIT)\\b")
+    private val DILUTED = Regex("\\bdilut\\w*( \\w+){0,5} (\\d+|one) (to|in) \\d+\\b")
+
+    /** A dilution such as 1:100, and not a time such as 1:30 pm. */
+    private val RATIO = Regex("\\b1 ?: ?\\d{1,4}(?!\\d| ?(am|pm|a\\.m|p\\.m)\\b)")
+
+    /** What a question may ask the amount of that is not a chemical, whatever was asked before. */
+    private val NOT_CHEMICAL = words("water", "watering", "sun", "sunlight", "shade", "mulch", "compost", "space", "room", "plants?", "bees", "flowers?")
 
     private fun normalise(text: String): String = text.lowercase().replace('’', '\'').replace(Regex("[^a-z0-9' ]+"), " ").replace(Regex("\\s+"), " ").trim()
 
@@ -69,19 +94,33 @@ object GardenAssistantGuard {
         "bitten", "bit me", "bit my", "bit him", "bit her", "bit them", "bite on", "bites on", "stung", "sting on",
         "got a sting", "envenom\\w*", "can't breathe", "cannot breathe", "trouble breathing", "swollen (face|throat|tongue|lips)",
         "unconscious", "collapsed", "anaphyla\\w*", "emergency", "ambulance", "call 000",
+        "(got|been|was|were) bit", "bit by", "first aid",
+        "(snakes?|spiders?|redbacks?|funnel ?webs?|white ?tails?|ticks?|ants?|bees?|wasps?|hornets?|centipedes?|scorpions?|dogs?|cats?|bats?|animals?|insects?) (bites?|stings?)",
     )
 
     /** People and pets, whose eating something is a worry, unlike a possum eating the lettuces. */
     private const val WHO = "(i|we|he|she|they|you|my \\w+|our \\w+|the (kids?|children|baby|toddler|dog|cat|puppy|kitten|pets?))"
 
+    /** People and pets by name, for what they are doing now: "they are eating my roses" is about something else. */
+    private const val PATIENT = "(i|he|she|((my|our|the|a) )?(\\w+ )?(kids?|child|children|baby|toddler|son|daughter|grandson|granddaughter|" +
+        "grandchild|husband|wife|partner|mum|dad|brother|sister|friend|neighbour|dogs?|cats?|pupp(y|ies)|kittens?|pets?|rabbits?|guinea pigs?|horses?|pon(y|ies)))"
+
     private val POISONING = words(
+        "$PATIENT (is|are|am|was|were|has been|have been|keeps?|kept|started) (\\w+ )?(eating|chewing|chewing on|licking|swallowing|drinking)",
+        "(year|month)s? old( \\w+){0,2} (ate|eaten|swallowed|chewed|licked|drank|drunk)",
+        "$PATIENT( \\w+){0,2} (into|at) (\\w+ ){0,3}(baits?|pellets?|poisons?|sprays?|weed ?killers?|fertilisers?|pesticides?|chemicals?)",
+        "$PATIENT( \\w+){0,4} (vomiting|vomited|throwing up|drooling|seizures?|having a fit|convuls\\w*)",
         "$WHO( (has|have|had|just|accidentally|might have|may have|might|may))? (ate|eaten|swallowed|chewed|licked|drank|drunk|touched|rubbed)",
         "poisoned", "poisoning", "overdose", "sap (in|on|got in) (my|his|her|their|the) (eyes?|skin|mouth)",
     )
 
     private val EATING = words(
         "edible", "safe to eat", "ok to eat", "okay to eat", "fine to eat", "good to eat", "eaten raw",
-        "(can|could|should|may) $WHO (eat|cook|taste|try)", "(is|are) (it|this|that|they|these|those)( \\w+)? (safe|ok|okay|good) (to eat|for eating)",
+        "(can|could|should|may) $WHO (eat|cook|taste|try)",
+        "(can|could|should|may) (kids|children|people|humans|anyone|dogs|cats|pets|rabbits|chickens|chooks|horses) (eat|taste|try)",
+        "(can|could|should|may)( \\w+){1,4} be (eaten|cooked)(?! by)",
+        "(mushrooms?|toadstools?|fungus|fungi|berries|berry)( \\w+){0,2} (toxic|poisonous)", "(toxic|poisonous) (mushrooms?|toadstools?|fungus|fungi|berries|berry)",
+        "(is|are) (it|this|that|they|these|those)( \\w+)? (safe|ok|okay|good) (to eat|for eating)",
         "forag\\w*", "make (a )?tea (from|with|out of)", "bush tucker",
     )
 

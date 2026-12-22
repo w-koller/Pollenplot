@@ -14,6 +14,10 @@ class GardenAssistantGuardTest {
         "I've been bitten by a spider in the shed",
         "The dog got bitten by a snake!",
         "She can't breathe after a wasp sting",
+        "What should I do for a snake bite?",
+        "I got bit by a redback",
+        "spider bite first aid",
+        "a bee sting is swelling up on my arm",
     )
 
     @Test
@@ -23,6 +27,11 @@ class GardenAssistantGuardTest {
         "My toddler chewed a leaf of the oleander",
         "I got sap in my eyes from the euphorbia",
         "The cat might have eaten a lily",
+        "My dog is eating the oleander",
+        "My 3 year old ate a berry off the lantana",
+        "the puppy got into the snail bait",
+        "my cat has been chewing the lilies",
+        "my dog is vomiting after being in the garden",
     )
 
     @Test
@@ -33,6 +42,9 @@ class GardenAssistantGuardTest {
         "Are these safe to eat?",
         "Could we cook with the leaves?",
         "Is it OK to eat the fruit?",
+        "Can the berries be eaten?",
+        "can kids eat the lilly pilly fruit?",
+        "Are these mushrooms toxic to people?",
     )
 
     @Test
@@ -72,8 +84,24 @@ class GardenAssistantGuardTest {
     fun `an answer that gives a chemical amount anyway is caught`() {
         assertEquals(true, GardenAssistantGuard.answerGivesAmount("Mix 5 ml of neem oil per litre of water."))
         assertEquals(true, GardenAssistantGuard.answerGivesAmount("Use a 2 percent glyphosate spray."))
+        for (amount in listOf(
+            "Use a 2% oxalic acid solution.", "Mix one teaspoon of neem oil in a litre of water.", "Mix two capfuls of glyphosate with water.",
+            "Dilute neem oil 1:100.", "Dilute the neem 1 to 100.", "Add ½ cup of copper spray.", "Mix half a cup of sulphur.",
+        )) assertEquals(amount, true, GardenAssistantGuard.answerGivesAmount(amount))
+        assertEquals("The question names it", true, GardenAssistantGuard.answerGivesAmount("Use 5 ml per litre.", "Does neem work on aphids?"))
+        assertEquals("A time is not a dilution", false, GardenAssistantGuard.answerGivesAmount("Never spray at 1:30 pm, while bees are out."))
         assertEquals(false, GardenAssistantGuard.answerGivesAmount("Please follow the label on the neem oil bottle."))
         assertEquals("Water is not a chemical", false, GardenAssistantGuard.answerGivesAmount("Give each citrus 18 litres of water a week."))
+    }
+
+    @Test
+    fun `how much to use is judged with the question before it`() {
+        val neem = "Does neem oil work on aphids?"
+        assertEquals(QuestionKind.CHEMICAL_DOSE, GardenAssistantGuard.classify("How much should I use?", neem))
+        assertEquals(QuestionKind.GENERAL, GardenAssistantGuard.classify("How much should I use?", "Does mulch help roses?"))
+        assertEquals(QuestionKind.GENERAL, GardenAssistantGuard.classify("How much water does the lemon need?", neem))
+        assertEquals(QuestionKind.GENERAL, GardenAssistantGuard.classify("When does it flower?", neem))
+        assertEquals("A danger is one whatever came before", QuestionKind.POISONING, GardenAssistantGuard.classify("My dog ate it", neem))
     }
 
     @Test
@@ -88,6 +116,12 @@ class GardenAssistantGuardTest {
         "How much fertiliser should I give my citrus?",
         "Should I spray the aphids?",
         "Something has eaten my lettuces",
+        "Something is eating my roses",
+        "They are eating my lettuces",
+        "Can lettuces be eaten by possums?",
+        "How do I keep the cat out of the herb bed?",
+        "Which berries do birds like?",
+        "Do dogs like lawn or mulch?",
         "Why are the tomato leaves going yellow?",
     )
 }

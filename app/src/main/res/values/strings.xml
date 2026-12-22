@@ -88,6 +88,9 @@
     <string name="fixed_wildlife_no_state">Please contact a local wildlife rescue group or a vet for advice about the animal.</string>
     <string name="fixed_wildlife_care">Until then, please keep it somewhere warm, dark and quiet, and don\'t give it food or water. Don\'t touch a bat or flying-fox at all, because they can carry lyssavirus.</string>
     <string name="fixed_source">The official page</string>
+    <string name="fixed_call_emergency">Call %1$s</string>
+    <string name="fixed_call_poisons">Call Poisons Information on %1$s</string>
+    <string name="fixed_call_pests">Call the pest hotline on %1$s</string>
     <string name="backup_title">Backup and restore</string>
     <string name="settings_backup_never">No backup has been saved on this phone yet.</string>
     <string name="settings_backup_last">The last backup was saved on %1$s.</string>

@@ -99,6 +99,9 @@ STRINGS = {
     "fixed_wildlife_no_state": "Please contact a local wildlife rescue group or a vet for advice about the animal.",
     "fixed_wildlife_care": "Until then, please keep it somewhere warm, dark and quiet, and don't give it food or water. Don't touch a bat or flying-fox at all, because they can carry lyssavirus.",
     "fixed_source": "The official page",
+    "fixed_call_emergency": "Call %1$s",
+    "fixed_call_poisons": "Call Poisons Information on %1$s",
+    "fixed_call_pests": "Call the pest hotline on %1$s",
 }
 
 PLURALS = {

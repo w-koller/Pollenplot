@@ -79,7 +79,8 @@ interface Assistant {
      * Answers [question] about [subject], after the earlier questions and answers in [history]. [weedStatus] is the
      * official weed status of a plant where the garden is, as the Weed card says it, which the model may only repeat.
      * [about] are the garden's records a question offered by the app is about, which a question about the garden is
-     * given first.
+     * given first. [previous] is the question asked just before this one, whoever answered it, which a question such as
+     * "How much should I use?" is judged with.
      */
     fun ask(
         subject: AskSubject,
@@ -87,6 +88,7 @@ interface Assistant {
         history: List<Pair<String, String>> = emptyList(),
         weedStatus: String? = null,
         about: List<String> = emptyList(),
+        previous: String? = null,
     ): Flow<AssistantReply>
 
     /**
@@ -127,8 +129,8 @@ class GardenAssistant(
 
     override val ready: Boolean get() = model.ready
 
-    override fun ask(subject: AskSubject, question: String, history: List<Pair<String, String>>, weedStatus: String?, about: List<String>): Flow<AssistantReply> = channelFlow {
-        val kind = GardenAssistantGuard.classify(question)
+    override fun ask(subject: AskSubject, question: String, history: List<Pair<String, String>>, weedStatus: String?, about: List<String>, previous: String?): Flow<AssistantReply> = channelFlow {
+        val kind = GardenAssistantGuard.classify(question, previous)
         if (kind != QuestionKind.GENERAL) {
             send(AssistantReply.Fixed(kind))
             return@channelFlow
@@ -157,7 +159,7 @@ class GardenAssistant(
                             val chunk = message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
                             // Some versions send the whole answer so far, others only the new part.
                             text = if (text.isNotEmpty() && chunk.startsWith(text)) chunk else text + chunk
-                            if (GardenAssistantGuard.answerGivesAmount(text)) {
+                            if (GardenAssistantGuard.answerGivesAmount(text, question)) {
                                 unsafe = true
                                 conversation.cancelProcess()
                             } else {
