@@ -8,7 +8,8 @@ import java.util.Locale
 /** A record from the garden the assistant was given for a question about the garden, which its answer may cite. */
 data class CitedRecord(val id: String, val kind: RecordKind, val title: String, val text: String)
 
-enum class RecordKind { PLANT, ZONE, SIGHTING }
+/** The kinds of record an answer may cite: every kind the search index holds, by the same names as `SearchKind`. */
+enum class RecordKind { PLANT, ZONE, SIGHTING, HIVE, NATIVE_HIVE, HOTEL, WISH, PROBLEM, WATER_FEATURE, COMPOST_BIN }
 
 /** What the language model is told: its rules, the facts for a question, and how its answer cites them. */
 object GardenPrompts {
@@ -25,29 +26,74 @@ object GardenPrompts {
 
     /** A question about one plant or animal, with what is known about it. */
     fun about(facts: List<String>, question: String): String =
-        "Facts about it:\n" + facts.joinToString("\n") { "- $it" } + "\n\nQuestion: ${question.trim()}"
+        "Facts about it:\n" + clipLines(facts, ABOUT_CHARS).joinToString("\n") { "- $it" } + "\n\nQuestion: ${clip(question.trim(), QUESTION_CHARS)}"
+
+    /**
+     * The model reads and writes within 4,096 tokens in all. Names and dates take about three and a half characters a
+     * token, so the question with its facts and records, and the conversation before it, are kept to this many
+     * characters, which leaves room for the rules, a photo and the answer. Each part has a limit of its own, so one hive
+     * with years of notes cannot push the question out.
+     */
+    const val PROMPT_CHARS = 9_500
+    const val SUMMARY_CHARS = 2_400
+    const val FACTS_CHARS = 3_000
+    const val ABOUT_CHARS = 5_000
+    const val RECORD_CHARS = 300
+    const val QUESTION_CHARS = 1_000
+    private const val EARLIER_ANSWER_CHARS = 600
+
+    /** [text] cut at a word to at most [max] characters, with an ellipsis when something was cut. */
+    fun clip(text: String, max: Int): String {
+        if (text.length <= max) return text
+        val cut = text.take(max - 1)
+        return cut.substringBeforeLast(' ', cut).trimEnd(',', '.', ' ') + "…"
+    }
+
+    /** The first of [lines] that fit in [max] characters together. */
+    fun clipLines(lines: List<String>, max: Int): List<String> {
+        var left = max
+        return lines.takeWhile { line -> (line.length + 3).let { left -= it; left >= 0 } }
+    }
+
+    /**
+     * The earlier questions and answers that fit beside a prompt of [promptChars] characters, the latest kept first. The
+     * numbers an old answer cited are taken out, because the records are numbered afresh for each question.
+     */
+    fun history(earlier: List<Pair<String, String>>, promptChars: Int): List<Pair<String, String>> {
+        var left = PROMPT_CHARS - promptChars
+        return earlier.asReversed()
+            .map { (question, answer) -> clip(question, QUESTION_CHARS) to clip(answer.replace(CITED, ""), EARLIER_ANSWER_CHARS) }
+            .takeWhile { (question, answer) -> left -= question.length + answer.length; left >= 0 }
+            .asReversed()
+    }
+
+    /** Whether a question leans on the one before it, as "When does it flower?" does. */
+    fun refersBack(question: String): Boolean = question.lowercase().split(Regex("[^a-z']+")).any { it in REFERRING }
+
+    private val REFERRING = setOf("it", "it's", "its", "they", "them", "their", "that", "those", "these", "this", "one", "ones", "there")
+    private val CITED = Regex(" ?\\[\\d{1,2}(, ?\\d{1,2})*]")
 
     /**
      * A question about the whole garden, with a [summary] of it and the records that seemed to match, numbered so the
      * answer can cite them. [facts] are what is known about the records the question was asked about.
      */
     fun garden(summary: String, records: List<CitedRecord>, question: String, facts: List<String> = emptyList()): String = buildString {
-        appendLine("The garden: $summary")
+        appendLine("The garden: ${clipLines(summary.lines().map { clip(it, SUMMARY_CHARS / 2) }, SUMMARY_CHARS).joinToString("\n")}")
         appendLine()
         if (facts.isNotEmpty()) {
             appendLine("Facts about what the question is about:")
-            facts.forEach { appendLine("- $it") }
+            clipLines(facts, FACTS_CHARS).forEach { appendLine("- $it") }
             appendLine()
         }
         if (records.isEmpty()) {
             appendLine("No records in the user's garden matched the question.")
         } else {
             appendLine("Records from the user's garden, each with its number:")
-            records.forEachIndexed { i, record -> appendLine("[${i + 1}] ${record.text}") }
+            records.forEachIndexed { i, record -> appendLine("[${i + 1}] ${clip(record.text, RECORD_CHARS)}") }
             appendLine()
             appendLine("When you use a record, cite its number in square brackets, such as [2].")
         }
-        append("Question: ${question.trim()}")
+        append("Question: ${clip(question.trim(), QUESTION_CHARS)}")
     }
 
     /**
@@ -56,6 +102,11 @@ object GardenPrompts {
      */
     fun pulse(pulse: GardenPulse): List<String> = buildList {
         add("Today is ${DAY.format(pulse.today)}, in ${pulse.season.name.lowercase()}.")
+        if (pulse.jobs.isNotEmpty()) {
+            add("Jobs due now: " + pulse.jobs.take(LISTED).joinToString("; ") + ".")
+        } else if (pulse.followUps.isEmpty() && pulse.hotDays.isEmpty()) {
+            add("No jobs are due in the garden today.")
+        }
         if (pulse.inFlower.isNotEmpty()) {
             add("In flower this month: " + pulse.inFlower.take(LISTED).joinToString(", ") { plant -> plant.name + (plant.zoneName?.let { " in $it" } ?: "") } + ".")
         }

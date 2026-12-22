@@ -1,5 +1,8 @@
 package io.github.wkoller.pollenplot.domain.assistant
 
+import java.time.LocalDate
+import io.github.wkoller.pollenplot.domain.season.Season
+import io.github.wkoller.pollenplot.domain.semantic.SearchKind
 import io.github.wkoller.pollenplot.domain.plants.AuState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,6 +23,44 @@ class GardenPromptsTest {
         assertTrue(prompt, "[3] Sighting: Noisy miner feeding on Rosemary" in prompt)
         val cited = GardenPrompts.citations("Noisy miners feed on it [3], near the hive corner [2][3]. See also [9].", records)
         assertEquals("In the order first cited, each once, and nothing for a number with no record", listOf("s1", "z1"), cited.map { it.id })
+    }
+
+    @Test
+    fun `a prompt keeps within the model's window however much was recorded`() {
+        val long = "looked through the hive and saw eggs ".repeat(500)
+        val many = (1..8).map { CitedRecord("h$it", RecordKind.HIVE, "Hive $it", "Hive: Hive $it. $long") }
+        val prompt = GardenPrompts.garden((1..200).joinToString("\n") { "Zone $it has many plants growing in it" }, many, "When was Hive 8 inspected? $long", List(200) { "A fact about something" })
+        assertTrue("${prompt.length}", prompt.length <= GardenPrompts.PROMPT_CHARS)
+        assertTrue("Every record is still there", (1..8).all { "[$it] Hive: Hive $it." in prompt })
+        assertTrue("And so is the question", "Question: When was Hive 8 inspected?" in prompt)
+        assertTrue(GardenPrompts.about(List(500) { "A fact about something" }, long).length <= GardenPrompts.PROMPT_CHARS)
+        assertEquals("A short one is left alone", "Hive 1", GardenPrompts.clip("Hive 1", 300))
+        assertEquals("Hive…", GardenPrompts.clip("Hive number one", 8))
+    }
+
+    @Test
+    fun `earlier answers lose their old record numbers, and the oldest go first when there is no room`() {
+        val earlier = listOf("What flowers?" to "The rosemary [2] and the lavender [3, 4].", "Which bees?" to "Blue-banded bees [1].")
+        assertEquals(listOf("What flowers?" to "The rosemary and the lavender.", "Which bees?" to "Blue-banded bees."), GardenPrompts.history(earlier, 1_000))
+        assertEquals(listOf("Which bees?"), GardenPrompts.history(earlier, GardenPrompts.PROMPT_CHARS - 40).map { it.first })
+        assertTrue(GardenPrompts.history(earlier, GardenPrompts.PROMPT_CHARS).isEmpty())
+    }
+
+    @Test
+    fun `a question that leans on the one before it is told from one that does not`() {
+        listOf("When does it flower?", "Do bees like them?", "What about that one?").forEach { assertTrue(it, GardenPrompts.refersBack(it)) }
+        listOf("When does the lemon flower?", "How is my compost?").forEach { assertEquals(it, false, GardenPrompts.refersBack(it)) }
+    }
+
+    @Test
+    fun `every kind of record the search finds can be cited`() =
+        assertEquals(SearchKind.entries.map { it.name }.toSet(), RecordKind.entries.map { it.name }.toSet())
+
+    @Test
+    fun `the jobs due are in what the garden is doing now`() {
+        val pulse = GardenPulse(LocalDate.of(2026, 10, 28), Season.SPRING, jobs = listOf("water Veg Patch", "turn the compost in Big bin"))
+        assertTrue("Jobs due now: water Veg Patch; turn the compost in Big bin." in GardenPrompts.pulse(pulse))
+        assertTrue("No jobs are due in the garden today." in GardenPrompts.pulse(pulse.copy(jobs = emptyList())))
     }
 
     @Test

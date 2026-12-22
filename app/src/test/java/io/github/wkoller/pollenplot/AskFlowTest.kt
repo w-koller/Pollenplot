@@ -1,5 +1,9 @@
 package io.github.wkoller.pollenplot
 
+import org.robolectric.RuntimeEnvironment
+import io.github.wkoller.pollenplot.domain.bees.honey.QueenCells
+import io.github.wkoller.pollenplot.domain.bees.honey.Inspection
+import io.github.wkoller.pollenplot.domain.bees.honey.HiveType
 import java.time.Month
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -77,7 +81,7 @@ class AskFlowTest {
 
     /** The real assistant, with Gemma 4 not on the phone, as on these tests' machine. */
     private val real: GardenAssistant by lazy {
-        GardenAssistant(app, container.gemma, container.views, container.garden, container.knowledge, container.meaning, container.settingsStore)
+        GardenAssistant(app, container.gemma, container.views, container.garden, container.knowledge, container.meaning, container.settingsStore, container.askViews::current, container.askViews::details)
     }
 
     @Before
@@ -141,6 +145,96 @@ class AskFlowTest {
         val records = runBlocking { real.records("What feeds on the rosemary?") }
         assertTrue("The rosemary itself, found by its name: $records", records.any { it.kind == RecordKind.PLANT && it.title == "Rosemary" })
         assertTrue("The noisy miner seen on it, found through its sighting: $records", records.any { it.kind == RecordKind.SIGHTING && "Rosemary" in it.text })
+    }
+
+    @Test
+    fun hivesProblemsAndCompostAreFoundWithWhatIsKnownOfThem() {
+        val ids = seed()
+        val (hive, problem, bin) = runBlocking {
+            val hive = container.bees.addHive("Goldie", HiveType.entries.first(), ids.hive, null, null, LocalDate.of(2026, 3, 1))
+            container.bees.saveInspection(Inspection("i1", hive.id, LocalDate.of(2026, 10, 20), true, true, null, null, null, null, QueenCells.entries.first(), emptySet(), ""))
+            val problem = container.problems.add(ids.lemon, null, "Sooty leaves", LocalDate.of(2026, 10, 12), null, "")
+            Triple(hive.id, problem.id, container.compost.addBin("Big bin", ids.veg).id)
+        }
+        fun found(question: String, id: String) = runBlocking { real.records(question) }.let { all -> checkNotNull(all.firstOrNull { it.id == id }) { "$question gave $all" } }
+        found("When did I last inspect Goldie?", hive).let {
+            assertEquals(RecordKind.HIVE, it.kind)
+            assertTrue(it.text, "Last inspected 20 October 2026" in it.text)
+        }
+        assertTrue("Seen 12 October 2026" in found("Which leaves are sooty?", problem).text)
+        assertEquals(RecordKind.COMPOST_BIN, found("How is the compost?", bin).kind)
+        val miner = runBlocking { real.records("Where was the noisy miner?") }.first { it.kind == RecordKind.SIGHTING }
+        assertTrue("A sighting says when: ${miner.text}", Regex("Seen \\d+ \\w+ 20\\d\\d") in miner.text)
+
+        // Pressing the hive an answer cites opens it.
+        app.assistant.answer = "You inspected Goldie on 20 October [1]."
+        app.assistant.cited = listOf(CitedRecord(hive, RecordKind.HIVE, "Goldie", ""))
+        app.assistant.reading = AssistantReply.Reading(others = 1)
+        val opened = mutableListOf<CitedRecord>()
+        show(app.assistant, AskSubject.Garden, onOpenRecord = { opened += it })
+        ask("When did I last inspect Goldie?")
+        waitFor(hasText("Written by Gemma 4."))
+        compose.onNodeWithText("Goldie").performClick()
+        assertEquals(listOf(RecordKind.HIVE), opened.map { it.kind })
+    }
+
+    @Test
+    fun theJobsOnTheTodayCardAreInWhatTheGardenIsDoing() {
+        val ids = seed()
+        runBlocking { container.bees.addHive("Goldie", HiveType.entries.first(), ids.hive, null, null, LocalDate.of(2026, 3, 1)) }
+        val pulse = runBlocking { container.askViews.current() }
+        assertTrue("${pulse.jobs}", pulse.jobs.any { it.startsWith("inspection of Goldie") })
+    }
+
+    @Test
+    fun aQuestionAboutItIsAboutWhatTheLastAnswerCited() {
+        val (rosemary, _) = rosemaryAndMiner()
+        app.assistant.answer = "**Noisy miners** feed on the *Salvia rosmarinus* [1]:\n* in the morning\n* at dusk"
+        app.assistant.cited = listOf(CitedRecord(rosemary, RecordKind.PLANT, "Rosemary", "Plant: Rosemary"))
+        show(app.assistant, AskSubject.Garden)
+        ask("What feeds on the rosemary?")
+        waitFor(hasText("Noisy miners feed on the Salvia rosmarinus [1]:\n• in the morning\n• at dusk"))
+        shot("ask_formatted")
+        ask("When does it flower?")
+        compose.waitUntil(WAIT_MS) { app.assistant.about.size == 2 }
+        assertEquals(listOf(emptyList(), listOf(rosemary)), app.assistant.about)
+        waitFor(hasText("Ask"))
+        val words = runBlocking { real.records("When does it flower?", previous = "What feeds on the rosemary?") }
+        assertTrue("$words", words.any { it.id == rosemary })
+    }
+
+    @Test
+    fun anAnswerReadsInTheDark() = answerPicture("ask_formatted_dark", Settings(theme = ThemeChoice.DARK))
+
+    @Test
+    fun anAnswerReadsWithLargeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        answerPicture("ask_formatted_large", Settings())
+    }
+
+    private fun answerPicture(name: String, settings: Settings) {
+        val (rosemary, miner) = rosemaryAndMiner()
+        app.assistant.answer = "**Noisy miners** feed on the rosemary [1], and your hive is due an inspection [2]:\n* in the morning\n* at dusk"
+        app.assistant.cited = listOf(CitedRecord(miner, RecordKind.SIGHTING, "Noisy miner", ""), CitedRecord(rosemary, RecordKind.HIVE, "Goldie", ""), CitedRecord("b", RecordKind.COMPOST_BIN, "Big bin", ""))
+        show(app.assistant, AskSubject.Garden, settings = settings)
+        ask("What feeds on the rosemary?")
+        waitFor(hasText("Written by Gemma 4."))
+        shot(name)
+    }
+
+    @Test
+    fun anAnswerCanBeStoppedWhileTheModelLoads() {
+        app.assistant.answer = "An answer that never comes."
+        app.assistant.holdLoading = CompletableDeferred()
+        show(app.assistant, AskSubject.Garden)
+        ask("What feeds on the rosemary?")
+        waitFor(hasText("Loading Gemma 4."))
+        compose.onNodeWithText("Stop").performClick()
+        waitFor(hasText("You stopped this answer before it started."))
+        // The next question is asked at once.
+        app.assistant.holdLoading = null
+        ask("What eats aphids?")
+        waitFor(hasText("An answer that never comes."))
     }
 
     @Test

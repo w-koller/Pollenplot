@@ -108,6 +108,9 @@ class FakeAssistant(
     var reading = AssistantReply.Reading()
     var hold: CompletableDeferred<Unit>? = null
 
+    /** When set, what it waits for while it says the model is loading. */
+    var holdLoading: CompletableDeferred<Unit>? = null
+
     override val ready: Boolean = true
 
     override fun ask(subject: AskSubject, question: String, history: List<Pair<String, String>>, weedStatus: String?, about: List<String>, previous: String?): Flow<AssistantReply> = flow {
@@ -117,6 +120,7 @@ class FakeAssistant(
         hold?.await()
         emit(AssistantReply.Loading)
         val words = answer.split(" ")
+        holdLoading?.await()
         for (i in 1 until words.size) emit(AssistantReply.Streaming(words.take(i).joinToString(" ")))
         emit(AssistantReply.Done(answer, cited, considered))
     }

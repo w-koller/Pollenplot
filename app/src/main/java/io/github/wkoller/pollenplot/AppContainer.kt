@@ -307,8 +307,8 @@ class AppContainer(
     val meaning = MeaningSearch(appContext, garden, scope, embedder)
     val gemma = GemmaModel(appContext)
     /** What the garden is doing now, for Ask your garden's questions and the summary the model is given. */
-    val askViews = AskViews(views, rhythms, knowledge, water, bees, nativeBees, problemViews, settingsStore, clock)
-    val assistant: Assistant = assistant ?: GardenAssistant(appContext, gemma, views, garden, knowledge, meaning, settingsStore, askViews::current) { error ->
+    val askViews = AskViews(views, rhythms, knowledge, water, bees, nativeBees, problemViews, problems, beeViews, today, settingsStore, clock)
+    val assistant: Assistant = assistant ?: GardenAssistant(appContext, gemma, views, garden, knowledge, meaning, settingsStore, askViews::current, askViews::details) { error ->
         Log.w("GardenAssistant", "Gemma 4 could not answer", error)
     }
     val seedStore = SeedSessionStore(File(appContext.filesDir, "seed"), File(appContext.cacheDir, "seed"))

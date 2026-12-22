@@ -26,6 +26,8 @@ data class GardenPulse(
     val followUps: List<PulseFollowUp> = emptyList(),
     val honeyHives: Int = 0,
     val stinglessHives: Int = 0,
+    /** The jobs the Today card lists, apart from [followUps], each in a few words. */
+    val jobs: List<String> = emptyList(),
 )
 
 /** The time of day, for the greeting. */

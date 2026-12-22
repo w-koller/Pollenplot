@@ -216,11 +216,17 @@ is always ready to tag.
   `GardenPrompts`, `AssistantFacts` (a plant's or animal's facts as plain lines for the model; nothing about eating)
   and `WildlifeRescue` (each state's rescue service, checked against its official page). Ask opens on questions to
   start with: `GardenPulse` is what the garden is doing now (in flower, new visitors, the bees' gaps, hot days, problems
-  due), which `data/AskViews` reads once when asked, `AskStarters` turns it into questions, the most pressing first,
+  due, and the Today card's jobs), which `data/AskViews` reads once when asked, `AskStarters` turns it into questions,
+  the most pressing first,
   and `AskFollowUps` offers the next question about each record an answer cited; each question carries the records it
   is about, which `GardenAssistant` gives the model first with their facts, and the pulse goes into every garden
   summary. A question's words are in `strings_assistant.py`, and `AskFlowTest` checks every one with every name it
   could hold against the guard. `MidSentence` lowers a common name's capital unless it starts with a place or a person.
+  An answer may cite every kind of record the search index holds (`RecordKind` has `SearchKind`'s names), and
+  `AskViews.details` adds what the index does not say, such as when a hive was last inspected. `GardenPrompts` keeps each
+  part of a prompt, and the conversation before it, within a number of characters that fits the model's 4,096 tokens.
+  `GemmaModel.withEngine` runs a question again on the CPU when the GPU fails at it, so its block must be able to start
+  over, and `AnswerText` reads the bold, italic and bullets the model writes.
   The reply starts as `AssistantReply.Reading`, so the screen says what it reads before the first words. The model cannot run on the
   JVM, so screen tests use `AskTestApp` and its `FakeAssistant`; the guard, the not-downloaded reply and the search for
   a question's records run for real. `SecondOpinionWorker` asks Gemma about unsure finds while the phone charges and is
