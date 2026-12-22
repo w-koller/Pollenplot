@@ -6,7 +6,10 @@ on:
     branches: ["main"]
     # A tag such as v1.0.0 also publishes the signed APK as a GitHub Release, and v1.0.0-rc.1 as a pre-release.
     tags: ["v*"]
+    # The website and the README are not part of the app. GitHub does not apply this to tags.
+    paths-ignore: ["docs/**", "README.md"]
   pull_request:
+    paths-ignore: ["docs/**", "README.md"]
   workflow_dispatch:
 
 concurrency:
@@ -63,8 +66,20 @@ jobs:
             mv "$name.part" "$name"
           done
 
+      # The build downloads its models from Hugging Face, Kaggle and GitHub, and each of them turns a runner away now
+      # and then. The archives are kept between runs, and the build still checks each against its SHA-256.
+      - name: Cache the downloaded models
+        uses: actions/cache@v6
+        with:
+          path: |
+            ml/build/third-party/*.onnx
+            ml/build/third-party/*.zip
+            app/build/third-party/*.tar.gz
+          key: models-${{ hashFiles('gradle.properties', 'ml/build.gradle.kts', 'app/build.gradle.kts') }}
+          restore-keys: models-
+
       - name: Test, lint and build the debug APK
-        run: ./gradlew :domain:test :ml:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
+        run: ./gradlew :buildSrc:test :domain:test :ml:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
 
       - name: Upload test reports, lint reports and screenshots
         if: always()
